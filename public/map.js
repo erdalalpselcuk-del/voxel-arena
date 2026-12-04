@@ -40,7 +40,7 @@
   ];
   // tuş grupları: 1-7 ile gruptaki sahip olunan silahlar arasında dolaşılır
   const SLOTS = [[0, 15, 16, 17, 28, 29, 30, 31], [1, 8, 18, 19], [2, 9, 20, 27, 24], [3, 10, 21, 22], [4, 11, 25], [5, 12, 6, 23, 26], [7, 13, 14]];
-  const THEMES = [{ name: 'Yeşil Vadi' }, { name: 'Çatılar' }, { name: 'Labirent' }];
+  const THEMES = [{ name: 'Yeşil Vadi' }, { name: 'Çatılar' }, { name: 'Labirent' }, { name: 'Çöl Kasabası' }];
 
   function mulberry32(a) {
     return function () {
@@ -145,7 +145,7 @@
         if (inLot) continue;
         column(x, z, 1, rint(1, 2), 4);
       }
-    } else {
+    } else if (theme === 2) {
       // ---- Labirent: dar koridorlar, ortada açık arena ----
       for (let x = 0; x < SIZE; x++) for (let z = 0; z < SIZE; z++) set(x, 0, z, 5);
       const N = 11, ox = 1, oz = 1, WH = 4;
@@ -185,6 +185,71 @@
         if (get(x, 1, z) || Math.abs(x - c) < 4 && Math.abs(z - c) < 4) continue;
         if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => get(x + a, 1, z + b))) continue;
         column(x, z, 1, rint(1, 2), 4);
+      }
+    } else {
+      // ---- Çöl Kasabası: kum tepeleri, kerpiç evler, minareler, palmiyeler ----
+      const L = 7, lat = [];
+      for (let i = 0; i <= L; i++) { lat.push([]); for (let j = 0; j <= L; j++) lat[i].push(rnd()); }
+      const dune = (x, z) => {
+        const fx = (x / SIZE) * (L - 1), fz = (z / SIZE) * (L - 1), ix = Math.floor(fx), iz = Math.floor(fz);
+        const tx = fx - ix, tz = fz - iz, sx = tx * tx * (3 - 2 * tx), sz = tz * tz * (3 - 2 * tz);
+        const a = lat[ix][iz] * (1 - sx) + lat[ix + 1][iz] * sx, b = lat[ix][iz + 1] * (1 - sx) + lat[ix + 1][iz + 1] * sx;
+        return Math.round((a * (1 - sz) + b * sz) * 2);
+      };
+      for (let x = 0; x < SIZE; x++) for (let z = 0; z < SIZE; z++) { const h = dune(x, z); set(x, 0, z, 1); for (let y = 1; y <= h; y++) set(x, y, z, y === h ? 1 : 5); }
+      const pads = [];
+      const free = (x0, z0, w, d) => pads.every((p) => x0 > p[0] + p[2] + 2 || x0 + w + 2 < p[0] || z0 > p[1] + p[3] + 2 || z0 + d + 2 < p[1]);
+      const flat = (x0, z0, w, d) => { let base = 0; for (let x = x0; x < x0 + w; x++) for (let z = z0; z < z0 + d; z++) base = Math.max(base, topY(x, z)); for (let x = x0 - 1; x <= x0 + w; x++) for (let z = z0 - 1; z <= z0 + d; z++) { for (let y = topY(x, z) + 1; y <= base; y++) set(x, y, z, 5); for (let y = base + 1; y < base + 14; y++) if (get(x, y, z)) set(x, y, z, 0); } return base; };
+      // evler
+      for (let n = 0, made = 0; n < 60 && made < 9; n++) {
+        const w = rint(5, 8), d = rint(5, 8), hh = rint(3, 4), x0 = rint(6, SIZE - w - 5), z0 = rint(3, SIZE - d - 4);
+        if (Math.abs(x0 + w / 2 - c) < 7 && Math.abs(z0 + d / 2 - c) < 7) continue;
+        if (!free(x0, z0, w, d)) continue;
+        pads.push([x0, z0, w, d]); made++;
+        const base = flat(x0, z0, w, d), wall = rnd() < 0.5 ? 3 : 9, door = rint(0, 3), dpos = rint(1, 3);
+        for (let x = x0; x < x0 + w; x++) for (let z = z0; z < z0 + d; z++) {
+          const edge = x === x0 || x === x0 + w - 1 || z === z0 || z === z0 + d - 1;
+          if (edge) {
+            for (let y = base + 1; y <= base + hh; y++) {
+              const side = z === z0 ? 0 : z === z0 + d - 1 ? 1 : x === x0 ? 2 : 3, k = side < 2 ? x - x0 : z - z0;
+              if (side === door && k >= dpos && k <= dpos + 1 && y <= base + 2) continue; // kapı
+              if (y === base + 2 && (x + z) % 3 === 0 && !(side === door)) continue; // pencere
+              set(x, y, z, wall);
+            }
+          }
+          set(x, base + hh + 1, z, 8); // çatı
+        }
+        // çatıya merdiven: kuzey duvarı dışında
+        for (let s = 1; s <= hh + 1; s++) for (let k = 0; k < 2; k++) { const sx = x0 - s, sz = z0 + 1 + k; if (sx > 0) column(sx, sz, base + 1, base + hh + 1 - s + 1 - 1 + 0, 3); }
+        // çatı siperi
+        for (let x = x0; x < x0 + w; x += 2) set(x, base + hh + 2, z0, 3);
+        // içeride sandık
+        set(x0 + 2, base + 1, z0 + 2, 4);
+      }
+      // minareler (iki tane)
+      for (let n = 0, made = 0; n < 40 && made < 2; n++) {
+        const tx = rint(5, SIZE - 8), tz = rint(5, SIZE - 8);
+        if (Math.abs(tx - c) < 6 && Math.abs(tz - c) < 6) continue;
+        if (!free(tx, tz, 2, 2)) continue;
+        pads.push([tx, tz, 2, 2]); made++;
+        const base = flat(tx, tz, 2, 2);
+        for (let x = tx; x < tx + 2; x++) for (let z = tz; z < tz + 2; z++) { column(x, z, base + 1, base + 8, 3); set(x, base + 9, z, 8); }
+        for (let x = tx - 1; x <= tx + 2; x++) for (let z = tz - 1; z <= tz + 2; z++) if (get(x, base + 6, z) === 0) set(x, base + 6, z, 8);
+        set(tx, base + 10, tz, 8);
+      }
+      // vaha: palmiyeler ve alçak kayalar
+      for (let n = 0; n < 12; n++) {
+        const x = rint(4, SIZE - 5), z = rint(4, SIZE - 5);
+        if (get(x, topY(x, z) + 1, z) || get(x, topY(x, z), z) !== 1 && get(x, topY(x, z), z) !== 5) continue;
+        if (Math.abs(x - c) < 4 && Math.abs(z - c) < 4) continue;
+        if (!free(x - 1, z - 1, 3, 3)) continue;
+        const base = topY(x, z), th = rint(3, 4); column(x, z, base + 1, base + th, 4);
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) set(x + dx, base + th, z + dz, 6); set(x, base + th + 1, z, 6);
+      }
+      for (let n = 0; n < 16; n++) {
+        const x0 = rint(3, SIZE - 5), z0 = rint(3, SIZE - 5), h = rint(1, 2), id = rnd() < 0.5 ? 3 : 9;
+        if (!free(x0, z0, 2, 2) || Math.abs(x0 - c) < 3 && Math.abs(z0 - c) < 3) continue;
+        for (let x = x0; x < x0 + rint(1, 2); x++) for (let z = z0; z < z0 + rint(1, 2); z++) column(x, z, topY(x, z) + 1, topY(x, z) + h, id);
       }
     }
 

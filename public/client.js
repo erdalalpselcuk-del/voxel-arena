@@ -30,6 +30,8 @@ const THEME_VIS = [
     pal: { 1: 0x777777, 2: 0x6b6f7a, 3: 0xb7a79a, 4: 0xb5803d, 7: 0x3a3d45, 8: 0xd8d2c8, 9: 0x9c4a3a } },
   { sky: 0x1b2335, fog: [0x1b2335, 10, 58], amb: 0xa7b8d8, ambI: 0.6, sun: 0xbcd0ff, sunI: 0.45, sunPos: [10, 60, -10], clouds: false,
     pal: { 2: 0x555a66, 3: 0x7a7f8c, 4: 0x9a7040, 5: 0x343844, 9: 0x6e4b3a } },
+  { sky: 0xf5cf8a, fog: [0xf2c98a, 30, 105], amb: 0xfff0d2, ambI: 0.78, sun: 0xffe2a8, sunI: 0.9, sunPos: [40, 55, -25], clouds: false,
+    pal: { 1: 0xe3c47d, 2: 0x9c7a4a, 3: 0xcfae72, 4: 0x8a5a2b, 5: 0xd4b26e, 6: 0x3f9a45, 8: 0xb5573a, 9: 0xa9683f } },
 ];
 function applyVis(tv, withFog) {
   scene.background = new THREE.Color(tv.sky); scene.fog = withFog ? new THREE.Fog(tv.fog[0], tv.fog[1], tv.fog[2]) : null;
@@ -397,7 +399,7 @@ function showMsg(html, ms) { const el = $('msg'); el.innerHTML = html; el.style.
 let popTimer = 0;
 function pop(t) { $('pops').textContent = t; clearTimeout(popTimer); popTimer = setTimeout(() => ($('pops').textContent = ''), 1400); }
 function hitMark(head, kill) { const h = $('hit'); h.classList.toggle('head', !!head); h.classList.add('on'); setTimeout(() => h.classList.remove('on'), kill ? 160 : 90); sfx.hit(kill, head); }
-function weaponName(w) { return w === -1 ? 'El Bombası' : WP[w] ? WP[w].name : ''; }
+function weaponName(w) { return w === -2 ? 'Fırtına' : w === -1 ? 'El Bombası' : WP[w] ? WP[w].name : ''; }
 const tr = (s) => s.toLocaleUpperCase('tr');
 function buildWbar() {
   let html = '';
@@ -419,6 +421,7 @@ function refreshHud() {
   const all = [...players.values()].sort((a, b) => b.score - a.score || b.kills - a.kills);
   if (TEAMMODE()) { const t = myTeam(); setTxt('score', `MAVİ ${TS[0]} — ${TS[1]} KIRMIZI`); setTxt('leader', MODE === 'ctf' ? ctfStatus(t) : `Takımın: ${TEAMTXT[t]} · hedef ${WIN}`); $('score').style.color = TEAMHEX[t]; }
   else if (MODE === 'zom') { $('score').style.color = '#9be36a'; const z = ZW || [0, 0, 0]; setTxt('score', `DALGA ${Math.max(1, z[0])} / ${WIN}`); setTxt('leader', z[2] > 0 ? `Sonraki dalga ${z[2]} sn · hazırlan` : `Kalan zombi: ${z[1]}`); }
+  else if (MODE === 'br') { $('score').style.color = '#b79bff'; const z = ZONE; setTxt('score', `HAYATTA ${z ? z.al : '-'}`); setTxt('leader', z ? (z.st === 'shrink' ? 'FIRTINA DARALIYOR · evre ' + z.ph : z.st === 'final' ? 'SON ALAN' : 'Daralmaya ' + Math.max(0, Math.round((z.ms - (performance.now() - z.at)) / 1000)) + ' sn · evre ' + z.ph) : 'Hazırlan'); }
   else { $('score').style.color = ''; setTxt('score', `${tr(LABEL)} ${p ? p.score : 0} / ${WIN}`); setTxt('leader', all[0] ? `Lider: ${all[0].name} (${all[0].score})` : ''); }
   const key = me.owned.join(',') + '|' + me.w; if (cache.wbar !== key) { cache.wbar = key; buildWbar(); }
 }
@@ -438,6 +441,7 @@ function drawMini() {
   mctx.translate(c, c); mctx.rotate(me.yaw); mctx.imageSmoothingEnabled = false;
   mctx.drawImage(mini, -me.pos.x * S3, -me.pos.z * S3, M.SIZE * S3, M.SIZE * S3);
   const dot = (x, z, color, s) => { mctx.fillStyle = color; mctx.fillRect((x - me.pos.x) * S3 - s / 2, (z - me.pos.z) * S3 - s / 2, s, s); };
+  if (MODE === 'br' && zoneCur) { mctx.strokeStyle = '#a98bff'; mctx.lineWidth = 2; mctx.beginPath(); mctx.arc((zoneCur[0] - me.pos.x) * S3, (zoneCur[1] - me.pos.z) * S3, zoneCur[2] * S3, 0, 6.283); mctx.stroke(); }
   M.pickups.forEach((p, i) => { if (!pickupState[i]) return; dot(p.x, p.z, p.kind === 'hp' ? '#ff5a4f' : p.kind === 'armor' ? '#ffb000' : p.kind === 'gren' ? '#8fd45a' : '#66b2ff', 4); });
   for (const t of tagMeshes.values()) dot(t.position.x, t.position.z, '#ffd23f', 4);
   for (const l of lootMeshes.values()) dot(l.position.x, l.position.z, '#' + VW.RARITY_INFO[l.userData.r].color.toString(16).padStart(6, '0'), 5);
@@ -481,13 +485,36 @@ function connect(info) {
 function resetLoadout(m) { me.owned = m.owned || [0, 1, 2]; me.gren = m.gren == null ? 2 : m.gren; me.w = m.w == null ? 2 : m.w; me.ammo = WP.map((w, i) => magOf(i)); me.reloadEnd = 0; me.armor = 0; me.hp = 100; setZoom(false); vmCur = -1; me.drawT = 0; me.fireT = 1; cache.wbar = ''; sfx.draw(); }
 function applyRound(m) {
   roundOver = false; MODE = m.mode; WIN = m.win; LABEL = m.label;
-  buildMap(m.seed, m.theme); clearTags(); clearProjs();
-  TS = m.ts || [0, 0]; $('mode').textContent = (MODE === 'kc' ? 'KILL CONFIRMED' : MODE === 'ffa' ? 'HERKES TEK' : MODE === 'tdm' ? 'TAKIM SAVAŞI' : MODE === 'ctf' ? 'BAYRAK KAPMACA' : MODE === 'zom' ? 'ZOMBİ DALGASI' : MODE === 'comp' ? 'REKABETÇİ 5v5' : MODE === 'big' ? 'BÜYÜK SAVAŞ' : 'ROKET ARENASI'); $('mapname').textContent = tr(M.name);
+  buildMap(m.seed, m.theme); clearTags(); clearProjs(); (m.loot || []).forEach(addLoot); ZONE = null; BRP = 0; zoneHide();
+  TS = m.ts || [0, 0]; $('mode').textContent = (MODE === 'kc' ? 'KILL CONFIRMED' : MODE === 'ffa' ? 'HERKES TEK' : MODE === 'tdm' ? 'TAKIM SAVAŞI' : MODE === 'ctf' ? 'BAYRAK KAPMACA' : MODE === 'zom' ? 'ZOMBİ DALGASI' : MODE === 'comp' ? 'REKABETÇİ 5v5' : MODE === 'big' ? 'BÜYÜK SAVAŞ' : MODE === 'br' ? 'BATTLE ROYALE' : 'ROKET ARENASI'); $('mapname').textContent = tr(M.name);
   if (m.pk) setPickups(m.pk);
   setFlags(m.fl); ZW = m.zw || 0;
 }
 function clearTags() { for (const m of tagMeshes.values()) scene.remove(m); tagMeshes.clear(); clearLoot(); }
 function clearProjs() { for (const m of projMeshes.values()) scene.remove(m); projMeshes.clear(); }
+
+
+// ---- battle royale: fırtına alanı ----
+let ZONE = null, BRP = 0, zoneWall = null, zoneRing = null, zoneCur = null, brWarn = null;
+function zoneHide() { if (zoneWall) zoneWall.visible = false; if (zoneRing) zoneRing.visible = false; if (brWarn) brWarn.style.display = 'none'; zoneCur = null; }
+function zoneTick() {
+  if (MODE !== 'br' || !ZONE) return zoneHide();
+  try {
+    if (!zoneWall) {
+      zoneWall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 44, 56, 1, true), new THREE.MeshBasicMaterial({ color: 0x8a5cff, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false }));
+      zoneRing = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.3, 56, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+      scene.add(zoneWall); scene.add(zoneRing);
+    }
+    const z = ZONE, k = Math.min(1, (performance.now() - z.at) / 500);
+    if (!zoneCur) zoneCur = z.c.slice();
+    for (let i = 0; i < 3; i++) zoneCur[i] += (z.c[i] - zoneCur[i]) * 0.2;
+    zoneWall.visible = true; zoneWall.position.set(zoneCur[0], 18, zoneCur[1]); zoneWall.scale.set(Math.max(0.3, zoneCur[2]), 1, Math.max(0.3, zoneCur[2]));
+    zoneRing.visible = z.st === 'wait'; zoneRing.position.set(z.n[0], 0.2, z.n[1]); zoneRing.scale.set(Math.max(0.3, z.n[2]), 1, Math.max(0.3, z.n[2]));
+    const out = me.alive && Math.hypot(me.pos.x - zoneCur[0], me.pos.z - zoneCur[1]) > zoneCur[2];
+    if (!brWarn) { brWarn = document.createElement('div'); brWarn.style.cssText = 'position:fixed;inset:0;z-index:4;pointer-events:none;display:none;box-shadow:inset 0 0 140px 40px rgba(138,92,255,.55);font:700 18px var(--hud);color:#fff;text-align:center;padding-top:22vh;text-shadow:0 2px 6px #000'; document.body.appendChild(brWarn); }
+    brWarn.style.display = out ? 'block' : 'none'; if (out) brWarn.textContent = 'FIRTINADASIN! Alana gir · -' + z.dps + ' can/sn';
+  } catch (e) {}
+}
 
 // ---- ping / FPS göstergesi ----
 const netEl = document.createElement('div'); netEl.id = 'netb';
@@ -645,7 +672,7 @@ function onMsg(m) {
       if (m.ts) TS = m.ts;
       const k = players.get(m.killer), v = players.get(m.victim);
       const mine = m.killer === myId || m.victim === myId;
-      feed(`<b>${esc(k ? k.name : 'Bilinmeyen')}</b> [${esc(weaponName(m.w))}] &rarr; <b>${esc(v ? v.name : '?')}</b>`, mine);
+      if (m.w === -2) feed(`<b>${esc(v ? v.name : '?')}</b> fırtınada öldü`, m.victim === myId); else feed(`<b>${esc(k ? k.name : 'Bilinmeyen')}</b> [${esc(weaponName(m.w))}] &rarr; <b>${esc(v ? v.name : '?')}</b>`, mine);
       const a = avatars.get(m.victim); if (a) burst(a.group.position.clone().setY(a.group.position.y + 1), COLORS[(v && v.c || 0) % COLORS.length], 12, 6, 0.2, 0.9);
       if (m.victim === myId) { killerInfo = { name: k ? k.name : 'Kendin', w: m.w, self: m.killer === myId || !m.killer }; PR.data.deaths++; MS.deaths++; }
       if (m.killer === myId && m.victim !== myId) { PR.data.kills++; PR.track('kills', 1); MS.kills++; reward(10, 20, 'öldürme'); }
@@ -672,6 +699,8 @@ function onMsg(m) {
       showResults(m);
       break;
     case 'rdy': showReady(m); break;
+    case 'zone': ZONE = Object.assign({ at: performance.now() }, m); break;
+    case 'br': BRP = m.place || 0; if (m.late) showMsg('Maç sürüyor<small>Tur bitince yeni maça katılacaksın</small>', 0); break;
     case 'newround':
       MS = { kills: 0, deaths: 0, heads: 0 }; hideResults();
       applyRound(m); showMsg('', 0);
@@ -721,7 +750,7 @@ function onSnap(m) {
     seen.add(p.id);
     const old = players.get(p.id) || {}; players.set(p.id, Object.assign(old, p));
     if (p.id === myId) {
-      if (me.alive && !p.alive) { me.alive = false; me.vel.set(0, 0, 0); setZoom(false); const k = killerInfo; showMsg(k && !k.self ? `${esc(k.name)} seni vurdu<small>${esc(weaponName(k.w))} &middot; ${MODE === 'zom' ? 'sonraki dalgada canlanacaksın' : '3 sn içinde yeniden doğacaksın'}</small>` : `Öldün<small>${MODE === 'zom' ? 'sonraki dalgada canlanacaksın' : '3 sn içinde yeniden doğacaksın'}</small>`, 0); }
+      if (me.alive && !p.alive) { me.alive = false; me.vel.set(0, 0, 0); setZoom(false); const k = killerInfo; if (MODE === 'br') showMsg(`ELENDİN &middot; #${BRP || '?'}<small>${k && !k.self ? esc(k.name) + ' seni vurdu' : 'Fırtına seni yakaladı'} &middot; tur bitince yeni maç başlar</small>`, 0); else showMsg(k && !k.self ? `${esc(k.name)} seni vurdu<small>${esc(weaponName(k.w))} &middot; ${MODE === 'zom' ? 'sonraki dalgada canlanacaksın' : '3 sn içinde yeniden doğacaksın'}</small>` : `Öldün<small>${MODE === 'zom' ? 'sonraki dalgada canlanacaksın' : '3 sn içinde yeniden doğacaksın'}</small>`, 0); }
       me.hp = p.hp; me.armor = p.ar;
     } else {
       const a = ensureAvatar(p); a.target.set(...p.p); a.yaw = p.yaw; a.head.rotation.x = -p.pitch * 0.8; a.group.visible = p.alive; a.body.scale.y = p.cr ? 0.78 : 1;
@@ -938,7 +967,7 @@ function animateViewmodel(dt, now, hv, alive) {
 const clock = { last: performance.now(), send: 0, board: 0, mini: 0 };
 const adapt = { n: 0, sum: 0, last0: 0 };
 function frame(now) {
-  requestAnimationFrame(frame); netTick(now);
+  requestAnimationFrame(frame); netTick(now); zoneTick();
   const dt = Math.min(0.05, (now - clock.last) / 1000); clock.last = now;
   if (document.body.classList.contains('playing')) { // adaptif çözünürlük: yavaşsa küçült, rahatsa büyüt
     adapt.n++; adapt.sum += (now - adapt.last0); adapt.last0 = now;

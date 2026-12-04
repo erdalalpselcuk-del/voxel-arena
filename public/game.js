@@ -13,9 +13,10 @@
     comp: { key: 'comp', name: 'Rekabetçi 5v5', win: 40, label: 'Takım', team: true, tk: true, max: 10, ranked: true },
     big: { key: 'big', name: 'Büyük Savaş (32)', win: 40, label: 'Öldürme', max: 32 },
     zom: { key: 'zom', name: 'Zombi Dalgası', win: 6, label: 'Dalga', team: true, coop: true },
+    br: { key: 'br', name: 'Battle Royale', win: 1, label: 'Hayatta', max: 32, br: true },
   };
   const MODE_ORDER = ['kc', 'ffa', 'rocket', 'tdm', 'ctf', 'zom'];
-  const MODE_LIST = MODE_ORDER.concat(['comp', 'big']); // seçilebilir modlar (comp/big dönen odalarda çıkmaz)
+  const MODE_LIST = MODE_ORDER.concat(['comp', 'big', 'br']); // seçilebilir modlar (comp/big dönen odalarda çıkmaz)
   const TEAM_NAMES = ['Mavi', 'Kırmızı'];
   const BOT_NAMES = ['Kaplan', 'Şahin', 'Pixel', 'Blok', 'Zıpzıp', 'Gölge', 'Cesur', 'Tilki', 'Bulut', 'Kuzgun', 'Çakıl', 'Yıldız'];
   const SPAWN_SHIELD = 3500, RESPAWN_MS = 3000, TAG_LIFE = 25000, LOOT_LIFE = 30000, LOOT_MAX = 24, PICKUP_RESPAWN = 20000, MAX_PLAYERS = 16;
@@ -67,7 +68,7 @@
     this.tags.clear(); this.loot.clear(); this.projs.length = 0;
     this.pk = this.map.pickups.map((p) => ({ on: true, at: 0, kind: p.kind }));
     if (this.modeKey === 'rocket') this.pk.forEach((p, i) => { if (p.kind[0] === 'w' || p.kind === 'gren') p.on = false, p.disabled = true; });
-    this.initBases();
+    this.initBases(); this.brInit();
     this.zw = this.modeKey === 'zom' ? { n: 0, left: 0, total: 0, breakUntil: Date.now() + 10000, nextSpawn: 0 } : null;
     this.chickens = [];
     for (let i = 0; i < 6; i++) {
@@ -142,6 +143,7 @@
     return { melee: pick(l.melee, MELEE, 0), pistol: pick(l.pistol, PISTOLS, 1), primary: pick(l.primary, primList, 2) };
   };
   G.loadout = function (p) {
+    if (this.modeKey === 'br') { const l = p.pref; p.owned = [l.melee, l.pistol]; p.w = l.pistol; p.gren = 1; return; }
     if (this.modeKey === 'rocket') { p.owned = [0, 7]; p.w = 7; p.gren = 0; }
     else { const l = p.pref; p.owned = [l.melee, l.pistol, l.primary]; p.w = l.primary; p.gren = 2; }
   };
@@ -171,8 +173,10 @@
       vy: 0, strafe: 1, strafeT: 0, goal: null, goalT: 0, seen: 0, stuck: 0, lastPos: null };
     p.pos = this.spawnFor(p); p.shieldUntil = Date.now() + (human ? SPAWN_SHIELD : 0);
     this.loadout(p);
+    if (this.modeKey === 'br' && human && this.storm && !this.rdy && Date.now() - this.storm.born > 20000) { p.alive = false; p.late = true; p.place = [...this.players.values()].filter((q) => q.alive).length + 1; }
     this.players.set(p.id, p);
     if (human) this.send(p.id, this.initMsg(p));
+    if (p.late) setTimeout(() => this.send(p.id, { t: 'br', late: 1, place: p.place, al: this.brAlive() }), 600);
     this.broadcast({ t: 'join', player: this.pub(p) }, human ? p.id : 0);
     if (human && this.rdy) setTimeout(() => { if (this.rdy) this.broadcast(this.rdyPub()); }, 400);
     return p;
@@ -183,6 +187,7 @@
     if (!this.players.delete(id)) return;
     if (this.rdy) setTimeout(() => this.rdyCheck(), 50);
     this.broadcast({ t: 'leave', id });
+    if (this.modeKey === 'br') setTimeout(() => this.brCheck(), 80);
     this.zomCheckLose();
   };
 
@@ -193,6 +198,7 @@
   G.balanceBots = function () {
     const bots = [...this.players.values()].filter((p) => !p.human && !p.z);
     if (this.modeKey === 'zom') { for (const b of bots) this.removePlayer(b.id); return; }
+    if (this.modeKey === 'br' && this.storm && Date.now() - this.storm.born > 15000) return;
     const want = Math.max(0, this.botTotal - this.humans());
     for (let i = bots.length; i < want; i++) {
       const used = new Set([...this.players.values()].map((p) => p.name));
@@ -223,7 +229,7 @@
     const c = (v.owned || []).filter((w) => MELEE.indexOf(w) < 0 && w !== 1);
     if (!c.length) return;
     const w = c.indexOf(v.w) >= 0 ? v.w : c[c.length - 1];
-    if (this.loot.size >= LOOT_MAX) { const old = this.loot.keys().next().value; this.loot.delete(old); this.broadcast({ t: 'lootGone', id: old, kind: 'expire' }); }
+    if (this.loot.size >= (this.modeKey === 'br' ? 90 : LOOT_MAX)) { const old = this.loot.keys().next().value; this.loot.delete(old); this.broadcast({ t: 'lootGone', id: old, kind: 'expire' }); }
     const l = { id: this.nextLoot++, w, p: [v.pos[0], v.pos[1], v.pos[2]], born: Date.now(), from: v.id, cl: v.cl | 0, n: v.name, h: v.human ? 1 : 0 };
     this.loot.set(l.id, l); this.broadcast({ t: 'loot', id: l.id, w: l.w, p: l.p, from: v.id, cl: l.cl, n: l.n, h: l.h });
   };
@@ -241,12 +247,13 @@
     } else if (!self) {
       killer.score++;
       if (this.mode().tk) { this.tscore[killer.team | 0]++; if (this.tscore[killer.team | 0] >= this.mode().win) this.endRound(killer); }
-      else if (this.modeKey !== 'ctf' && this.modeKey !== 'zom' && killer.score >= this.mode().win) this.endRound(killer);
+      else if (this.modeKey !== 'ctf' && this.modeKey !== 'zom' && this.modeKey !== 'br' && killer.score >= this.mode().win) this.endRound(killer);
     }
     this.dropLoot(v);
     this.broadcast({ t: 'kill', killer: killer ? killer.id : 0, victim: v.id, w: weapon, ts: this.tscore });
     if (!self && !killer.human && !killer.z && Math.random() < 0.07) { const lines = ['gg', 'kolay :D', 'şans bu', 'yakaladım', 'bir daha dene', 'iyi atış', 'rpg yok mu?']; this.broadcast({ t: 'chat', id: killer.id, name: killer.name, text: lines[Math.floor(Math.random() * lines.length)] }); }
-    if (v.z) v.diedAt = Date.now(); // zomStep kısa süre sonra kaldırır
+    if (this.modeKey === 'br') this.brDied(v);
+    else if (v.z) v.diedAt = Date.now(); // zomStep kısa süre sonra kaldırır
     else if (this.modeKey === 'zom') this.zomCheckLose(); // dalga sürerken canlanma yok; sonraki dalgada dirilirsin
     else setTimeout(() => { if (this.players.has(v.id) && !this.roundOver) this.respawn(v); }, RESPAWN_MS);
   };
@@ -289,11 +296,74 @@
       this.newMap();
       if (prevMode === 'zom' || this.modeKey === 'zom') { let i = 0; for (const p of this.players.values()) p.team = this.modeKey === 'zom' ? (p.human ? 0 : 1) : i++ % 2; this.balanceBots(); }
       this.roundOver = false; this.tscore = [0, 0];
-      for (const p of this.players.values()) { p.score = 0; p.kills = 0; p.deaths = 0; p.pos = this.spawnFor(p); p.hp = 100; p.armor = 0; p.alive = true; p.vy = 0; this.loadout(p); }
+      for (const p of this.players.values()) { p.score = 0; p.kills = 0; p.deaths = 0; p.pos = this.spawnFor(p); p.hp = 100; p.armor = 0; p.alive = true; p.vy = 0; p.place = 0; p.late = false; this.loadout(p); }
       this.broadcast({ t: 'newround', seed: this.seed, theme: this.themeIdx, mode: this.modeKey, win: this.mode().win, label: this.mode().label, ts: this.tscore, fl: this.flagsPub(), zw: this.zwPub(),
-        players: [...this.players.values()].map((p) => Object.assign(this.pub(p), { owned: p.owned, gren: p.gren })), pk: this.pk.map((k) => (k.on ? 1 : 0)) });
+        loot: [...this.loot.values()].map((l) => ({ id: l.id, w: l.w, p: l.p, cl: l.cl, n: l.n, h: l.h })), players: [...this.players.values()].map((p) => Object.assign(this.pub(p), { owned: p.owned, gren: p.gren })), pk: this.pk.map((k) => (k.on ? 1 : 0)) });
   };
 
+
+
+  // ---------- battle royale ----------
+  const BR_PH = [{ wait: 35, shrink: 30, r: 24, dps: 2 }, { wait: 20, shrink: 25, r: 14, dps: 4 }, { wait: 15, shrink: 20, r: 7, dps: 7 }, { wait: 10, shrink: 15, r: 2.5, dps: 11 }, { wait: 5, shrink: 10, r: 0.8, dps: 16 }];
+  G.brAlive = function () { let n = 0; for (const q of this.players.values()) if (q.alive) n++; return n; };
+  G.brNext = function (cur, r1) {
+    const a = Math.random() * 6.283, off = Math.max(0, cur[2] - r1) * 0.55 * Math.random(), S = VM.SIZE;
+    return [Math.min(S - r1, Math.max(r1, cur[0] + Math.cos(a) * off)), Math.min(S - r1, Math.max(r1, cur[1] + Math.sin(a) * off)), r1];
+  };
+  G.brInit = function () {
+    this.brEnding = false; this.brN = 0;
+    if (this.modeKey !== 'br') { this.storm = null; return; }
+    const now = Date.now(), S = VM.SIZE, start = [S / 2, S / 2, 36];
+    this.storm = { born: now, ph: 0, st: 'wait', t0: now, t1: now + BR_PH[0].wait * 1000, from: start, nxt: this.brNext(start, BR_PH[0].r), lastDmg: now, lastPub: 0 };
+    this.loot.clear();
+    const pool = (() => { const r = Math.random(); return r < 0.7 ? PRIMARY_OK[Math.floor(Math.random() * PRIMARY_OK.length)] : r < 0.84 ? HEAVY[Math.floor(Math.random() * HEAVY.length)] : PISTOLS[Math.floor(Math.random() * PISTOLS.length)]; });
+    for (let i = 0; i < 44; i++) {
+      const pos = this.spawn(), l = { id: this.nextLoot++, w: pool(), p: [pos[0], pos[1], pos[2]], born: now, from: 0, cl: 0, n: '', h: 0 };
+      this.loot.set(l.id, l);
+    }
+  };
+  G.brCircle = function (now) {
+    const s = this.storm; if (!s) return null;
+    if (s.st === 'shrink') { const k = Math.min(1, Math.max(0, (now - s.t0) / (s.t1 - s.t0))); return [s.from[0] + (s.nxt[0] - s.from[0]) * k, s.from[1] + (s.nxt[1] - s.from[1]) * k, s.from[2] + (s.nxt[2] - s.from[2]) * k]; }
+    return s.from;
+  };
+  G.brStep = function (now) {
+    const s = this.storm; if (this.modeKey !== 'br' || !s || this.roundOver || this.rdy) return;
+    if (s.ph === 0 && s.st === 'wait') this.brN = Math.max(this.brN, this.players.size);
+    if (s.st === 'wait' && now >= s.t1) { s.st = 'shrink'; s.t0 = now; s.t1 = now + BR_PH[s.ph].shrink * 1000; this.broadcast({ t: 'chat', id: 0, name: 'FIRTINA', text: 'Alan daralıyor!' }); }
+    else if (s.st === 'shrink' && now >= s.t1) {
+      s.from = s.nxt.slice();
+      if (s.ph < BR_PH.length - 1) { s.ph++; s.st = 'wait'; s.t0 = now; s.t1 = now + BR_PH[s.ph].wait * 1000; s.nxt = this.brNext(s.from, BR_PH[s.ph].r); }
+      else { s.st = 'final'; s.t1 = now + 1e9; s.nxt = s.from; }
+    }
+    const c = this.brCircle(now), dps = BR_PH[Math.min(s.ph, BR_PH.length - 1)].dps;
+    if (now - s.lastDmg >= 1000) {
+      s.lastDmg = now;
+      for (const v of [...this.players.values()]) if (v.alive && Math.hypot(v.pos[0] - c[0], v.pos[2] - c[1]) > c[2]) this.damage(v, dps, null, -2, null, false);
+    }
+    if (now - s.lastPub >= 500) {
+      s.lastPub = now;
+      this.broadcast({ t: 'zone', c: c.map((v) => +v.toFixed(1)), n: s.nxt.map((v) => +v.toFixed(1)), st: s.st, ms: Math.max(0, Math.min(1e6, s.t1 - now)), ph: s.ph + 1, al: this.brAlive(), dps });
+    }
+  };
+  G.brDied = function (v) {
+    const al = this.brAlive(); v.place = al + 1;
+    if (v.human) this.send(v.id, { t: 'br', place: v.place, al });
+    this.brCheck(v);
+  };
+  G.brCheck = function (last) {
+    if (this.modeKey !== 'br' || this.roundOver || this.brEnding || !this.storm || this.rdy) return;
+    const al = [...this.players.values()].filter((q) => q.alive);
+    const humAlive = al.some((q) => q.human), anyHuman = this.humans() > 0;
+    if (this.brN >= 2 && al.length <= 1) return this.brFinish(al[0] || last);
+    if (anyHuman && !humAlive) { this.brEnding = true; setTimeout(() => { this.brEnding = false; if (this.modeKey === 'br' && !this.roundOver) { const a = [...this.players.values()].filter((q) => q.alive).sort((x, y) => y.kills - x.kills); this.brFinish(a[0] || last); } }, 3500); }
+  };
+  G.brFinish = function (w) {
+    if (!w || this.roundOver) return;
+    const N = this.players.size; w.place = 1;
+    for (const q of this.players.values()) q.score = Math.max(0, N - (q.place || N)) * 3 + (q.kills | 0) * 5;
+    this.endRound(w);
+  };
 
   // ---------- zombi dalgası ----------
   const ZTYPES = {
@@ -607,7 +677,7 @@
       else if (k === 'gren') { if (p.gren < 5) { p.gren = Math.min(5, p.gren + 2); ok = true; } }
       else if (k[0] === 'w') { const w = +k.slice(1); if (p.owned.indexOf(w) < 0) { p.owned.push(w); ok = true; if (p.human) this.send(p.id, { t: 'own', w }); } }
       if (ok) {
-        st.on = false; st.at = Date.now() + PICKUP_RESPAWN;
+        st.on = false; st.at = Date.now() + PICKUP_RESPAWN; if (this.modeKey === 'br') st.disabled = true;
         if (p.human) this.send(p.id, { t: 'got', kind: k, hp: p.hp, ar: p.armor, gren: p.gren });
         this.broadcast({ t: 'pk', i, on: 0, by: p.id });
         if (!p.human && k[0] === 'w') { const w = +k.slice(1); p.w = w; }
@@ -677,6 +747,11 @@
         b.goalT -= dt;
         if (!b.goal || Math.hypot(b.goal[0] - b.pos[0], b.goal[2] - b.pos[2]) < 1.5 || b.goalT < 0) { b.goal = this.spawn(); b.goalT = 8; }
         gx = b.goal[0]; gz = b.goal[2];
+      }
+      if (this.modeKey === 'br' && this.storm) {
+        const cc = this.brCircle(Date.now()), nx2 = this.storm.st === 'wait' ? this.storm.nxt : cc;
+        if (Math.hypot(b.pos[0] - cc[0], b.pos[2] - cc[1]) > cc[2] - 2 || Math.hypot(b.pos[0] - nx2[0], b.pos[2] - nx2[1]) > nx2[2] + 6 && this.storm.t1 - Date.now() < 12000) { gx = nx2[0]; gz = nx2[1]; speed = 5.4; }
+        else { let bl = null, bd2 = 28; for (const l of this.loot.values()) { if (b.owned.indexOf(l.w) >= 0) continue; const d = Math.hypot(l.p[0] - b.pos[0], l.p[2] - b.pos[2]); if (d < bd2) { bd2 = d; bl = l; } } if (bl) { gx = bl.p[0]; gz = bl.p[2]; speed = 5.2; } }
       }
       let dyaw = Math.atan2(-(gx - b.pos[0]), -(gz - b.pos[2])) - b.yaw; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
       b.yaw += dyaw * Math.min(1, dt * 5); b.pitch *= 0.9;
@@ -751,13 +826,13 @@
   G.step = function (dt) {
     const now = Date.now();
     if (this.rdy && now - (this.rdyAt || 0) > 1000) { this.rdyAt = now; this.rdyCheck(); }
-    for (const l of [...this.loot.values()]) if (now - l.born > LOOT_LIFE) { this.loot.delete(l.id); this.broadcast({ t: 'lootGone', id: l.id, kind: 'expire' }); }
+    for (const l of [...this.loot.values()]) if (now - l.born > LOOT_LIFE && this.modeKey !== 'br') { this.loot.delete(l.id); this.broadcast({ t: 'lootGone', id: l.id, kind: 'expire' }); }
     for (const tag of [...this.tags.values()]) if (now - tag.born > TAG_LIFE) { this.tags.delete(tag.id); this.broadcast({ t: 'tagGone', id: tag.id, kind: 'expire' }); }
     this.pk.forEach((k, i) => { if (!k.on && !k.disabled && now >= k.at) { k.on = true; this.broadcast({ t: 'pk', i, on: 1 }); } });
     for (const p of [...this.players.values()]) if (!p.human) { if (p.z) this.zombieStep(p, dt); else this.botStep(p, dt); }
     for (const v of this.players.values()) { const H = v.hist || (v.hist = []); H.push([now, v.pos[0], v.pos[1], v.pos[2]]); while (H.length > 24) H.shift(); }
     this.flagStep();
-    this.zomStep(now);
+    this.zomStep(now); this.brStep(now);
     this.stepProjectiles(dt);
     this.stepChickens(dt);
     if (this.players.size) this.broadcast({

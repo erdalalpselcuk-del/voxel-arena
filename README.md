@@ -138,3 +138,8 @@ Sürekli açık kalma için bkz. **DEPLOY.md** (Fly.io, VPS + systemd + Caddy, R
 - Roket/bomba atar hasarı düşürüldü (iki isabet), botlar ağır silahlarda daha yavaş ve yanlış nişan alır; mermi/roket çizimi akıcı (tahmin + gerçek süre adımı).
 - 9 yeni skin (alevli/buzlu/plazma efektli): Cehennem Lordu, Anka Kuşu, Buz Kralı, Plazma Savaşçı, Ejderha Efendisi, Alev Samuray, Elmas Kral (mağaza), Karanlık Şövalye, İnferno Ninja (ücretsiz kademe 20). Pasta Karambit (ücretsiz kademe 30) + Cehennem Alevi koleksiyonu (premium 32).
 - Mağazada eşyalar nadirliğe göre gruplu. Pass ekranı çakışan CSS düzeltildi.
+
+## Battle Royale + Çöl Kasabası
+- Yeni mod Battle Royale (32 kişi): silahsız başlarsın (bıçak+tabanca), yerdeki 44 silahı topla, küçülen fırtına alanında kal. Canlanma yok, son hayatta kalan kazanır; yerleşim sırası gösterilir. Fırtına 5 evrede daralır, dışarıdaki can kaybeder (2→16 can/sn). Botlar alana girer ve silah toplar.
+- Yeni harita: Çöl Kasabası (kum tepeleri, kerpiç evler, minareler, palmiyeler). Tüm modlarda döner.
+- İstemci: HAYATTA sayacı, fırtına duvarı + sonraki alan halkası, minimap çemberi, fırtına uyarısı.
