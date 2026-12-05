@@ -13,12 +13,17 @@
     comp: { key: 'comp', name: 'Rekabetçi 5v5', win: 40, label: 'Takım', team: true, tk: true, max: 10, ranked: true },
     big: { key: 'big', name: 'Büyük Savaş (32)', win: 40, label: 'Öldürme', max: 32 },
     zom: { key: 'zom', name: 'Zombi Dalgası', win: 6, label: 'Dalga', team: true, coop: true },
-    br: { key: 'br', name: 'Battle Royale', win: 1, label: 'Hayatta', max: 32, br: true },
+    br: { key: 'br', name: 'Battle Royale', win: 1, label: 'Hayatta', max: 32, br: true, sq: 1 },
+    brd: { key: 'brd', name: 'BR Duo', win: 1, label: 'Hayatta', max: 32, br: true, sq: 2 },
+    brs: { key: 'brs', name: 'BR Squad', win: 1, label: 'Hayatta', max: 32, br: true, sq: 4 },
   };
   const MODE_ORDER = ['kc', 'ffa', 'rocket', 'tdm', 'ctf', 'zom'];
-  const MODE_LIST = MODE_ORDER.concat(['comp', 'big', 'br']); // seçilebilir modlar (comp/big dönen odalarda çıkmaz)
+  const MODE_LIST = MODE_ORDER.concat(['comp', 'big', 'br', 'brd', 'brs']); // seçilebilir modlar (comp/big dönen odalarda çıkmaz)
   const TEAM_NAMES = ['Mavi', 'Kırmızı'];
   const BOT_NAMES = ['Kaplan', 'Şahin', 'Pixel', 'Blok', 'Zıpzıp', 'Gölge', 'Cesur', 'Tilki', 'Bulut', 'Kuzgun', 'Çakıl', 'Yıldız'];
+  const RARITY = { 0: 0, 15: 0, 1: 0, 2: 0, 3: 0, 4: 0, 8: 1, 5: 1, 9: 1, 11: 1, 10: 2, 6: 2, 13: 2, 7: 3, 12: 3, 14: 3, 16: 1, 17: 2, 18: 2, 19: 1, 20: 1, 21: 1, 22: 1, 23: 2, 24: 3, 25: 2, 26: 2, 27: 3, 28: 2, 29: 3, 30: 1, 31: 3 };
+  const BR_ITEMS = { band: { hp: 25, r: 0, n: 'Bandaj' }, med: { hp: 75, r: 1, n: 'Medkit' }, vest: { ar: 40, r: 1, n: 'Yelek' }, vest2: { ar: 100, r: 2, n: 'Ağır Zırh' } };
+  const lootPub = (l) => ({ id: l.id, w: l.w, p: l.p, cl: l.cl, n: l.n, h: l.h, it: l.it || undefined });
   const SPAWN_SHIELD = 3500, RESPAWN_MS = 3000, TAG_LIFE = 25000, LOOT_LIFE = 30000, LOOT_MAX = 24, PICKUP_RESPAWN = 20000, MAX_PLAYERS = 16;
   const clamp = (v, lo, hi, d) => (typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
 
@@ -54,6 +59,7 @@
   }
   const G = Game.prototype;
   G.mode = function () { return MODES[this.modeKey]; };
+  const nowOk = (p, key, ms) => { const t = Date.now(); p._rl = p._rl || {}; if (t - (p._rl[key] || 0) < ms) return false; p._rl[key] = t; return true; };
   G.cap = function () { return Math.min(32, MODES[this.modeKey].max || MAX_PLAYERS); };
   G.isTeam = function () { return !!MODES[this.modeKey].team; };
   G.pickTeam = function (want) {
@@ -88,7 +94,7 @@
   };
   // güvenli doğuş: düşmanlardan en uzak noktalar arasından seç, aynı noktaya art arda doğma
   G.safeSpawn = function (p, list) {
-    const foes = [...this.players.values()].filter((q) => q !== p && q.alive && !(this.isTeam() && (q.team | 0) === (p.team | 0)));
+    const foes = [...this.players.values()].filter((q) => q !== p && q.alive && !(this.isTeam() && (q.team | 0) === (p.team | 0)) && !this.sameSq(q, p));
     const score = (s) => { let m = 1e9; for (const q of foes) { const d = Math.hypot(q.pos[0] - s[0], q.pos[2] - s[2]); if (d < m) m = d; } return m; };
     const ranked = list.map((s) => [(p.lastSp && Math.hypot(p.lastSp[0] - s[0], p.lastSp[2] - s[2]) < 3 ? -50 : 0) + Math.min(score(s), 60) + Math.random() * 6, s]).sort((a, b) => b[0] - a[0]);
     const pick = ranked[Math.floor(Math.random() * Math.min(3, ranked.length))][1].slice();
@@ -143,20 +149,20 @@
     return { melee: pick(l.melee, MELEE, 0), pistol: pick(l.pistol, PISTOLS, 1), primary: pick(l.primary, primList, 2) };
   };
   G.loadout = function (p) {
-    if (this.modeKey === 'br') { const l = p.pref; p.owned = [l.melee, l.pistol]; p.w = l.pistol; p.gren = 1; return; }
+    if (this.mode().br) { const l = p.pref; p.owned = [l.melee, l.pistol]; p.w = l.pistol; p.gren = 1; return; }
     if (this.modeKey === 'rocket') { p.owned = [0, 7]; p.w = 7; p.gren = 0; }
     else { const l = p.pref; p.owned = [l.melee, l.pistol, l.primary]; p.w = l.primary; p.gren = 2; }
   };
 
   G.pub = function (p) {
-    return { id: p.id, name: p.name, p: p.pos.map((v) => +v.toFixed(2)), yaw: +p.yaw.toFixed(3), pitch: +p.pitch.toFixed(3), hp: Math.round(p.hp), ar: Math.round(p.armor), alive: p.alive, w: p.w, score: p.score, kills: p.kills, deaths: p.deaths, c: p.color, tm: p.team | 0, hat: p.hat, sk: p.skin, bk: p.back, cr: p.crouch ? 1 : 0, bot: p.human ? 0 : 1, cl: p.cl | 0, z: p.z === 't' ? 2 : p.z ? 1 : 0 };
+    return { id: p.id, name: p.name, p: p.pos.map((v) => +v.toFixed(2)), yaw: +p.yaw.toFixed(3), pitch: +p.pitch.toFixed(3), hp: Math.round(p.hp), ar: Math.round(p.armor), alive: p.alive, dn: p.down ? 1 : 0, sq: p.sq | 0, w: p.w, score: p.score, kills: p.kills, deaths: p.deaths, c: p.color, tm: p.team | 0, hat: p.hat, sk: p.skin, bk: p.back, cr: p.crouch ? 1 : 0, bot: p.human ? 0 : 1, cl: p.cl | 0, z: p.z === 't' ? 2 : p.z ? 1 : 0 };
   };
 
   G.initMsg = function (p) {
     return { t: 'init', id: p.id, seed: this.seed, theme: this.themeIdx, mode: this.modeKey, win: this.mode().win, label: this.mode().label, ts: this.tscore, fl: this.flagsPub(), zw: this.zwPub(), p: p.pos, hp: p.hp, owned: p.owned, gren: p.gren, w: p.w,
       players: [...this.players.values()].filter((q) => q.joined).map((q) => this.pub(q)),
       tags: [...this.tags.values()].map((g) => ({ id: g.id, p: g.p, owner: g.owner })),
-      loot: [...this.loot.values()].map((l) => ({ id: l.id, w: l.w, p: l.p, cl: l.cl, n: l.n, h: l.h })),
+      loot: [...this.loot.values()].map(lootPub),
       pk: this.pk.map((k) => (k.on ? 1 : 0)) };
   };
 
@@ -173,8 +179,9 @@
       vy: 0, strafe: 1, strafeT: 0, goal: null, goalT: 0, seen: 0, stuck: 0, lastPos: null };
     p.pos = this.spawnFor(p); p.shieldUntil = Date.now() + (human ? SPAWN_SHIELD : 0);
     this.loadout(p);
-    if (this.modeKey === 'br' && human && this.storm && !this.rdy && Date.now() - this.storm.born > 20000) { p.alive = false; p.late = true; p.place = [...this.players.values()].filter((q) => q.alive).length + 1; }
+    if (this.mode().br && human && this.storm && !this.rdy && Date.now() - this.storm.born > 20000) { p.alive = false; p.late = true; p.place = [...this.players.values()].filter((q) => q.alive).length + 1; }
     this.players.set(p.id, p);
+    if (this.mode().br) { this.brAssign(); if (!p.late) { p.pos[1] = VM.H - 1; p.shieldUntil = Date.now() + 9000; } }
     if (human) this.send(p.id, this.initMsg(p));
     if (p.late) setTimeout(() => this.send(p.id, { t: 'br', late: 1, place: p.place, al: this.brAlive() }), 600);
     this.broadcast({ t: 'join', player: this.pub(p) }, human ? p.id : 0);
@@ -187,7 +194,7 @@
     if (!this.players.delete(id)) return;
     if (this.rdy) setTimeout(() => this.rdyCheck(), 50);
     this.broadcast({ t: 'leave', id });
-    if (this.modeKey === 'br') setTimeout(() => this.brCheck(), 80);
+    if (this.mode().br) setTimeout(() => this.brCheck(), 80);
     this.zomCheckLose();
   };
 
@@ -198,7 +205,7 @@
   G.balanceBots = function () {
     const bots = [...this.players.values()].filter((p) => !p.human && !p.z);
     if (this.modeKey === 'zom') { for (const b of bots) this.removePlayer(b.id); return; }
-    if (this.modeKey === 'br' && this.storm && Date.now() - this.storm.born > 15000) return;
+    if (this.mode().br && this.storm && Date.now() - this.storm.born > 15000) return;
     const want = Math.max(0, this.botTotal - this.humans());
     for (let i = bots.length; i < want; i++) {
       const used = new Set([...this.players.values()].map((p) => p.name));
@@ -214,6 +221,7 @@
     if (!v.alive || this.roundOver) return false;
     if (v.shieldUntil > Date.now() && killer !== v) return false;
     if (this.isTeam() && killer && killer !== v && (killer.team | 0) === (v.team | 0)) return false;
+    if (killer && killer !== v && this.sameSq(killer, v)) return false;
     const absorbed = Math.min(v.armor, amount * 0.6);
     v.armor -= absorbed;
     v.hp -= amount - absorbed;
@@ -229,7 +237,7 @@
     const c = (v.owned || []).filter((w) => MELEE.indexOf(w) < 0 && w !== 1);
     if (!c.length) return;
     const w = c.indexOf(v.w) >= 0 ? v.w : c[c.length - 1];
-    if (this.loot.size >= (this.modeKey === 'br' ? 90 : LOOT_MAX)) { const old = this.loot.keys().next().value; this.loot.delete(old); this.broadcast({ t: 'lootGone', id: old, kind: 'expire' }); }
+    if (this.loot.size >= (this.mode().br ? 90 : LOOT_MAX)) { const old = this.loot.keys().next().value; this.loot.delete(old); this.broadcast({ t: 'lootGone', id: old, kind: 'expire' }); }
     const l = { id: this.nextLoot++, w, p: [v.pos[0], v.pos[1], v.pos[2]], born: Date.now(), from: v.id, cl: v.cl | 0, n: v.name, h: v.human ? 1 : 0 };
     this.loot.set(l.id, l); this.broadcast({ t: 'loot', id: l.id, w: l.w, p: l.p, from: v.id, cl: l.cl, n: l.n, h: l.h });
   };
@@ -247,12 +255,12 @@
     } else if (!self) {
       killer.score++;
       if (this.mode().tk) { this.tscore[killer.team | 0]++; if (this.tscore[killer.team | 0] >= this.mode().win) this.endRound(killer); }
-      else if (this.modeKey !== 'ctf' && this.modeKey !== 'zom' && this.modeKey !== 'br' && killer.score >= this.mode().win) this.endRound(killer);
+      else if (this.modeKey !== 'ctf' && this.modeKey !== 'zom' && !this.mode().br && killer.score >= this.mode().win) this.endRound(killer);
     }
-    this.dropLoot(v);
+    const dn = this.mode().br && this.brTryDown(v); if (!dn) this.dropLoot(v);
     this.broadcast({ t: 'kill', killer: killer ? killer.id : 0, victim: v.id, w: weapon, ts: this.tscore });
     if (!self && !killer.human && !killer.z && Math.random() < 0.07) { const lines = ['gg', 'kolay :D', 'şans bu', 'yakaladım', 'bir daha dene', 'iyi atış', 'rpg yok mu?']; this.broadcast({ t: 'chat', id: killer.id, name: killer.name, text: lines[Math.floor(Math.random() * lines.length)] }); }
-    if (this.modeKey === 'br') this.brDied(v);
+    if (this.mode().br) this.brDied(v, dn);
     else if (v.z) v.diedAt = Date.now(); // zomStep kısa süre sonra kaldırır
     else if (this.modeKey === 'zom') this.zomCheckLose(); // dalga sürerken canlanma yok; sonraki dalgada dirilirsin
     else setTimeout(() => { if (this.players.has(v.id) && !this.roundOver) this.respawn(v); }, RESPAWN_MS);
@@ -296,31 +304,52 @@
       this.newMap();
       if (prevMode === 'zom' || this.modeKey === 'zom') { let i = 0; for (const p of this.players.values()) p.team = this.modeKey === 'zom' ? (p.human ? 0 : 1) : i++ % 2; this.balanceBots(); }
       this.roundOver = false; this.tscore = [0, 0];
-      for (const p of this.players.values()) { p.score = 0; p.kills = 0; p.deaths = 0; p.pos = this.spawnFor(p); p.hp = 100; p.armor = 0; p.alive = true; p.vy = 0; p.place = 0; p.late = false; this.loadout(p); }
+      for (const p of this.players.values()) { p.score = 0; p.kills = 0; p.deaths = 0; p.pos = this.spawnFor(p); p.hp = 100; p.armor = 0; p.alive = true; p.vy = 0; p.place = 0; p.late = false; p.down = false; this.loadout(p); }
+      if (this.mode().br) { this.brAssign(); for (const p of this.players.values()) { p.pos[1] = VM.H - 1; p.shieldUntil = Date.now() + 9000; } this.brN = this.brUnits(); }
       this.broadcast({ t: 'newround', seed: this.seed, theme: this.themeIdx, mode: this.modeKey, win: this.mode().win, label: this.mode().label, ts: this.tscore, fl: this.flagsPub(), zw: this.zwPub(),
-        loot: [...this.loot.values()].map((l) => ({ id: l.id, w: l.w, p: l.p, cl: l.cl, n: l.n, h: l.h })), players: [...this.players.values()].map((p) => Object.assign(this.pub(p), { owned: p.owned, gren: p.gren })), pk: this.pk.map((k) => (k.on ? 1 : 0)) });
+        loot: [...this.loot.values()].map(lootPub), players: [...this.players.values()].map((p) => Object.assign(this.pub(p), { owned: p.owned, gren: p.gren })), pk: this.pk.map((k) => (k.on ? 1 : 0)) });
   };
 
 
 
   // ---------- battle royale ----------
   const BR_PH = [{ wait: 35, shrink: 30, r: 24, dps: 2 }, { wait: 20, shrink: 25, r: 14, dps: 4 }, { wait: 15, shrink: 20, r: 7, dps: 7 }, { wait: 10, shrink: 15, r: 2.5, dps: 11 }, { wait: 5, shrink: 10, r: 0.8, dps: 16 }];
-  G.brAlive = function () { let n = 0; for (const q of this.players.values()) if (q.alive) n++; return n; };
+  G.brAlive = function () { let n = 0; for (const q of this.players.values()) if (q.alive || q.down) n++; return n; };
+  G.brUnits = function () { const u = new Set(); for (const q of this.players.values()) if (q.alive || q.down) u.add(q.sq); return u.size; };
+  G.brAssign = function () {
+    const S = this.mode().sq | 0 || 1, list = [...this.players.values()].sort((a, b) => (b.human ? 1 : 0) - (a.human ? 1 : 0) || a.id - b.id);
+    list.forEach((q, i) => { q.sq = S > 1 ? 1 + Math.floor(i / S) : q.id; q.down = false; });
+  };
+  G.sameSq = function (a, b) { return this.mode().br && (this.mode().sq | 0) > 1 && a.sq === b.sq; };
   G.brNext = function (cur, r1) {
     const a = Math.random() * 6.283, off = Math.max(0, cur[2] - r1) * 0.55 * Math.random(), S = VM.SIZE;
     return [Math.min(S - r1, Math.max(r1, cur[0] + Math.cos(a) * off)), Math.min(S - r1, Math.max(r1, cur[1] + Math.sin(a) * off)), r1];
   };
   G.brInit = function () {
     this.brEnding = false; this.brN = 0;
-    if (this.modeKey !== 'br') { this.storm = null; return; }
+    if (!this.mode().br) { this.storm = null; return; }
     const now = Date.now(), S = VM.SIZE, start = [S / 2, S / 2, 36];
     this.storm = { born: now, ph: 0, st: 'wait', t0: now, t1: now + BR_PH[0].wait * 1000, from: start, nxt: this.brNext(start, BR_PH[0].r), lastDmg: now, lastPub: 0 };
     this.loot.clear();
-    const pool = (() => { const r = Math.random(); return r < 0.7 ? PRIMARY_OK[Math.floor(Math.random() * PRIMARY_OK.length)] : r < 0.84 ? HEAVY[Math.floor(Math.random() * HEAVY.length)] : PISTOLS[Math.floor(Math.random() * PISTOLS.length)]; });
-    for (let i = 0; i < 44; i++) {
-      const pos = this.spawn(), l = { id: this.nextLoot++, w: pool(), p: [pos[0], pos[1], pos[2]], born: now, from: 0, cl: 0, n: '', h: 0 };
-      this.loot.set(l.id, l);
-    }
+    this.brLootFill(44, 36);
+  };
+  G.brWeapon = function () {
+    const r = Math.random(), tier = r < 0.58 ? 0 : r < 0.85 ? 1 : r < 0.97 ? 2 : 3, all = PRIMARY_OK.concat(HEAVY, PISTOLS.slice(1)), c = all.filter((w) => (RARITY[w] | 0) === tier);
+    return (c.length ? c : all)[Math.floor(Math.random() * (c.length || all.length))];
+  };
+  G.brLootAt = function (pos, w, it) { const l = { id: this.nextLoot++, w: w == null ? -1 : w, it, p: [pos[0], pos[1], pos[2]], born: Date.now(), from: 0, cl: 0, n: '', h: 0 }; this.loot.set(l.id, l); return l; };
+  G.brLootFill = function (nw, ni) {
+    for (let i = 0; i < nw; i++) this.brLootAt(this.spawn(), this.brWeapon());
+    const its = ['band', 'band', 'band', 'med', 'med', 'vest', 'vest', 'vest2'];
+    for (let i = 0; i < ni; i++) this.brLootAt(this.spawn(), -1, its[Math.floor(Math.random() * its.length)]);
+  };
+  G.brSupply = function () { // hava desteği: bir sonraki alanın içine efsanevi sandık
+    const n = this.storm.nxt, cand = this.map.spawns.filter((sp) => Math.hypot(sp[0] - n[0], sp[2] - n[1]) < Math.max(3, n[2] - 1)), sp = cand.length ? cand[Math.floor(Math.random() * cand.length)] : [n[0], this.map.topY(Math.floor(n[0]), Math.floor(n[1])) + 1, n[1]];
+    const o = [[0, 0], [1.4, 0], [-1.4, 0], [0, 1.4]], leg = [7, 12, 14, 24, 29, 31, 27].filter((w) => PRIMARY_OK.concat(HEAVY).indexOf(w) >= 0);
+    this.brLootAt([sp[0] + o[0][0], sp[1], sp[2] + o[0][1]], leg[Math.floor(Math.random() * leg.length)] || 7);
+    this.brLootAt([sp[0] + o[1][0], sp[1], sp[2] + o[1][1]], -1, 'vest2'); this.brLootAt([sp[0] + o[2][0], sp[1], sp[2] + o[2][1]], -1, 'med'); this.brLootAt([sp[0] + o[3][0], sp[1], sp[2] + o[3][1]], -1, 'med');
+    for (const l of [...this.loot.values()].slice(-4)) this.broadcast({ t: 'loot', id: l.id, w: l.w, p: l.p, from: 0, cl: 0, n: '', h: 0, it: l.it });
+    this.broadcast({ t: 'sdrop', p: [sp[0], sp[1], sp[2]] });
   };
   G.brCircle = function (now) {
     const s = this.storm; if (!s) return null;
@@ -328,14 +357,15 @@
     return s.from;
   };
   G.brStep = function (now) {
-    const s = this.storm; if (this.modeKey !== 'br' || !s || this.roundOver || this.rdy) return;
+    const s = this.storm; if (!this.mode().br || !s || this.roundOver || this.rdy) return;
     if (s.ph === 0 && s.st === 'wait') this.brN = Math.max(this.brN, this.players.size);
-    if (s.st === 'wait' && now >= s.t1) { s.st = 'shrink'; s.t0 = now; s.t1 = now + BR_PH[s.ph].shrink * 1000; this.broadcast({ t: 'chat', id: 0, name: 'FIRTINA', text: 'Alan daralıyor!' }); }
+    if (s.st === 'wait' && now >= s.t1) { s.st = 'shrink'; s.t0 = now; s.t1 = now + BR_PH[s.ph].shrink * 1000; this.broadcast({ t: 'chat', id: 0, name: 'FIRTINA', text: 'Alan daralıyor!' }); this.brSupply(); }
     else if (s.st === 'shrink' && now >= s.t1) {
       s.from = s.nxt.slice();
       if (s.ph < BR_PH.length - 1) { s.ph++; s.st = 'wait'; s.t0 = now; s.t1 = now + BR_PH[s.ph].wait * 1000; s.nxt = this.brNext(s.from, BR_PH[s.ph].r); }
       else { s.st = 'final'; s.t1 = now + 1e9; s.nxt = s.from; }
     }
+    for (const q of [...this.players.values()]) if (q.down && now - q.downAt > 40000) this.brFinal(q);
     const c = this.brCircle(now), dps = BR_PH[Math.min(s.ph, BR_PH.length - 1)].dps;
     if (now - s.lastDmg >= 1000) {
       s.lastDmg = now;
@@ -346,21 +376,40 @@
       this.broadcast({ t: 'zone', c: c.map((v) => +v.toFixed(1)), n: s.nxt.map((v) => +v.toFixed(1)), st: s.st, ms: Math.max(0, Math.min(1e6, s.t1 - now)), ph: s.ph + 1, al: this.brAlive(), dps });
     }
   };
-  G.brDied = function (v) {
-    const al = this.brAlive(); v.place = al + 1;
-    if (v.human) this.send(v.id, { t: 'br', place: v.place, al });
+  G.brTryDown = function (v) { // takım modunda yaşayan takım arkadaşı varsa yere düşersin
+    if ((this.mode().sq | 0) < 2 || this.roundOver) return false;
+    for (const q of this.players.values()) if (q !== v && q.alive && q.sq === v.sq) return true;
+    return false;
+  };
+  G.brDied = function (v, down) {
+    if (down) { v.down = true; v.downAt = Date.now(); v.rv = 0; this.broadcast({ t: 'down', id: v.id, p: v.pos.map((x) => +x.toFixed(1)) }); if (v.human) this.send(v.id, { t: 'br', down: 1 }); return; }
+    this.brFinal(v);
+    // takımın kalan canlısı yoksa yerdeki arkadaşları da elenir
+    if (!(this.mode().sq > 1) || ![...this.players.values()].some((q) => q.alive && q.sq === v.sq)) for (const q of [...this.players.values()]) if (q.down && q.sq === v.sq) this.brFinal(q, true);
     this.brCheck(v);
   };
+  G.brFinal = function (v, quiet) {
+    if (v.down) { v.down = false; this.dropLoot(v); this.broadcast({ t: 'down', id: v.id, f: 1 }); }
+    const al = this.brAlive(); v.place = al + 1;
+    if (v.human) this.send(v.id, { t: 'br', place: v.place, al });
+    if (!quiet) this.brCheck(v);
+  };
+  G.brRevive = function (r, v) {
+    v.down = false; v.alive = true; v.hp = 40; v.deaths = Math.max(0, v.deaths - 1); v.shieldUntil = Date.now() + 2500; v.crouch = false;
+    this.broadcast({ t: 'down', id: v.id, f: 1, rev: 1 });
+    if (v.human) this.send(v.id, { t: 'respawn', p: v.pos, owned: v.owned, gren: v.gren, w: v.w, sh: 2500, hp: 40 });
+    this.broadcast({ t: 'chat', id: 0, name: 'TAKIM', text: r.name + ' → ' + v.name + ' kaldırıldı' });
+  };
   G.brCheck = function (last) {
-    if (this.modeKey !== 'br' || this.roundOver || this.brEnding || !this.storm || this.rdy) return;
-    const al = [...this.players.values()].filter((q) => q.alive);
+    if (!this.mode().br || this.roundOver || this.brEnding || !this.storm || this.rdy) return;
+    const al = [...this.players.values()].filter((q) => q.alive || q.down);
     const humAlive = al.some((q) => q.human), anyHuman = this.humans() > 0;
-    if (this.brN >= 2 && al.length <= 1) return this.brFinish(al[0] || last);
-    if (anyHuman && !humAlive) { this.brEnding = true; setTimeout(() => { this.brEnding = false; if (this.modeKey === 'br' && !this.roundOver) { const a = [...this.players.values()].filter((q) => q.alive).sort((x, y) => y.kills - x.kills); this.brFinish(a[0] || last); } }, 3500); }
+    if (this.brN >= 2 && this.brUnits() <= 1) { const live = al.filter((q) => q.alive).sort((x, y) => y.kills - x.kills); return this.brFinish(live[0] || al[0] || last); }
+    if (anyHuman && !humAlive) { this.brEnding = true; setTimeout(() => { this.brEnding = false; if (this.mode().br && !this.roundOver) { const a = [...this.players.values()].filter((q) => q.alive || q.down).sort((x, y) => y.kills - x.kills); this.brFinish(a[0] || last); } }, 25000); }
   };
   G.brFinish = function (w) {
     if (!w || this.roundOver) return;
-    const N = this.players.size; w.place = 1;
+    const N = this.players.size; w.place = 1; for (const q of this.players.values()) if (q.sq === w.sq && (q.alive || q.down)) q.place = 1;
     for (const q of this.players.values()) q.score = Math.max(0, N - (q.place || N)) * 3 + (q.kills | 0) * 5;
     this.endRound(w);
   };
@@ -611,6 +660,19 @@
         break;
       }
       case 'back': p.shieldUntil = 0; break;
+      case 'rv': { // takım arkadaşını kaldır
+        if (!this.mode().br || !p.alive) break;
+        const v = this.players.get(msg.id | 0); if (!v || !v.down || !this.sameSq(p, v) || Math.hypot(p.pos[0] - v.pos[0], p.pos[2] - v.pos[2]) > 3.4) break;
+        const nowR = Date.now(), dR = Math.min(0.5, (nowR - (p.rvT || nowR - 250)) / 1000); p.rvT = nowR; v.rv = (v.rv || 0) + dR;
+        if (v.rv >= 4) this.brRevive(p, v); else this.send(p.id, { t: 'rvp', id: v.id, k: +(v.rv / 4).toFixed(2) });
+        break;
+      }
+      case 'mark': { // takıma işaret (ping)
+        if (!this.mode().br || !p.alive || (this.mode().sq | 0) < 2 || nowOk(p, 'mk', 800) === false) break;
+        const pt = Array.isArray(msg.p) ? msg.p.slice(0, 3).map((x) => clamp(x, -5, VM.SIZE + 5, 0)) : null; if (!pt) break;
+        for (const q of this.players.values()) if (q.human && q.sq === p.sq) this.send(q.id, { t: 'mark', from: p.id, p: pt });
+        break;
+      }
       case 'ready': if (this.rdy) { p.ready = true; this.rdyCheck(); } break;
       case 'state': {
         if (!p.alive || this.roundOver) break;
@@ -660,6 +722,12 @@
     }
     for (const [id, l] of this.loot) {
       if (Math.hypot(p.pos[0] - l.p[0], p.pos[2] - l.p[2]) > 1.3 || Math.abs(p.pos[1] - l.p[1]) > 1.8) continue;
+      if (l.it) {
+        const I = BR_ITEMS[l.it]; if ((I.hp && p.hp >= 100) || (I.ar && p.armor >= 100)) continue;
+        if (I.hp) p.hp = Math.min(100, p.hp + I.hp); if (I.ar) p.armor = Math.min(100, p.armor + I.ar);
+        this.loot.delete(id); if (p.human) this.send(p.id, { t: 'got', hp: Math.round(p.hp), ar: Math.round(p.armor), gren: p.gren, kind: I.hp ? 'hp' : 'armor' });
+        this.broadcast({ t: 'lootGone', id, by: p.id, w: -1, kind: 'take' }); continue;
+      }
       if (p.owned.indexOf(l.w) >= 0) continue;
       p.owned.push(l.w); this.loot.delete(id);
       if (p.human) this.send(p.id, { t: 'own', w: l.w }); else p.w = l.w;
@@ -677,7 +745,7 @@
       else if (k === 'gren') { if (p.gren < 5) { p.gren = Math.min(5, p.gren + 2); ok = true; } }
       else if (k[0] === 'w') { const w = +k.slice(1); if (p.owned.indexOf(w) < 0) { p.owned.push(w); ok = true; if (p.human) this.send(p.id, { t: 'own', w }); } }
       if (ok) {
-        st.on = false; st.at = Date.now() + PICKUP_RESPAWN; if (this.modeKey === 'br') st.disabled = true;
+        st.on = false; st.at = Date.now() + PICKUP_RESPAWN; if (this.mode().br) st.disabled = true;
         if (p.human) this.send(p.id, { t: 'got', kind: k, hp: p.hp, ar: p.armor, gren: p.gren });
         this.broadcast({ t: 'pk', i, on: 0, by: p.id });
         if (!p.human && k[0] === 'w') { const w = +k.slice(1); p.w = w; }
@@ -692,7 +760,7 @@
     const eye = [b.pos[0], b.pos[1] + 1.6, b.pos[2]];
     let tgt = null, td = 45;
     for (const v of this.players.values()) {
-      if (v === b || !v.alive || (this.isTeam() && (v.team | 0) === (b.team | 0))) continue;
+      if (v === b || !v.alive || (this.isTeam() && (v.team | 0) === (b.team | 0)) || this.sameSq(v, b)) continue;
       const c = [v.pos[0], v.pos[1] + 1.2, v.pos[2]];
       const dx = c[0] - eye[0], dy = c[1] - eye[1], dz = c[2] - eye[2], dist = Math.hypot(dx, dy, dz);
       if (dist < td && map.raycast(eye, [dx / dist, dy / dist, dz / dist], dist) === Infinity) { tgt = { v, c, dist }; td = dist; }
@@ -748,10 +816,10 @@
         if (!b.goal || Math.hypot(b.goal[0] - b.pos[0], b.goal[2] - b.pos[2]) < 1.5 || b.goalT < 0) { b.goal = this.spawn(); b.goalT = 8; }
         gx = b.goal[0]; gz = b.goal[2];
       }
-      if (this.modeKey === 'br' && this.storm) {
+      if (this.mode().br && this.storm) {
         const cc = this.brCircle(Date.now()), nx2 = this.storm.st === 'wait' ? this.storm.nxt : cc;
         if (Math.hypot(b.pos[0] - cc[0], b.pos[2] - cc[1]) > cc[2] - 2 || Math.hypot(b.pos[0] - nx2[0], b.pos[2] - nx2[1]) > nx2[2] + 6 && this.storm.t1 - Date.now() < 12000) { gx = nx2[0]; gz = nx2[1]; speed = 5.4; }
-        else { let bl = null, bd2 = 28; for (const l of this.loot.values()) { if (b.owned.indexOf(l.w) >= 0) continue; const d = Math.hypot(l.p[0] - b.pos[0], l.p[2] - b.pos[2]); if (d < bd2) { bd2 = d; bl = l; } } if (bl) { gx = bl.p[0]; gz = bl.p[2]; speed = 5.2; } }
+        else { let bl = null, bd2 = 28; for (const l of this.loot.values()) { if (l.it ? !((BR_ITEMS[l.it].hp && b.hp < 80) || (BR_ITEMS[l.it].ar && b.armor < 50)) : b.owned.indexOf(l.w) >= 0) continue; const d = Math.hypot(l.p[0] - b.pos[0], l.p[2] - b.pos[2]); if (d < bd2) { bd2 = d; bl = l; } } if (bl) { gx = bl.p[0]; gz = bl.p[2]; speed = 5.2; } }
       }
       let dyaw = Math.atan2(-(gx - b.pos[0]), -(gz - b.pos[2])) - b.yaw; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
       b.yaw += dyaw * Math.min(1, dt * 5); b.pitch *= 0.9;
@@ -826,7 +894,7 @@
   G.step = function (dt) {
     const now = Date.now();
     if (this.rdy && now - (this.rdyAt || 0) > 1000) { this.rdyAt = now; this.rdyCheck(); }
-    for (const l of [...this.loot.values()]) if (now - l.born > LOOT_LIFE && this.modeKey !== 'br') { this.loot.delete(l.id); this.broadcast({ t: 'lootGone', id: l.id, kind: 'expire' }); }
+    for (const l of [...this.loot.values()]) if (now - l.born > LOOT_LIFE && !this.mode().br) { this.loot.delete(l.id); this.broadcast({ t: 'lootGone', id: l.id, kind: 'expire' }); }
     for (const tag of [...this.tags.values()]) if (now - tag.born > TAG_LIFE) { this.tags.delete(tag.id); this.broadcast({ t: 'tagGone', id: tag.id, kind: 'expire' }); }
     this.pk.forEach((k, i) => { if (!k.on && !k.disabled && now >= k.at) { k.on = true; this.broadcast({ t: 'pk', i, on: 1 }); } });
     for (const p of [...this.players.values()]) if (!p.human) { if (p.z) this.zombieStep(p, dt); else this.botStep(p, dt); }

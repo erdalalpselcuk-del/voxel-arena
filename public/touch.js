@@ -80,6 +80,9 @@
   press('tCrouch', () => { tj.crouch = !tj.crouch; $('tCrouch').classList.toggle('on', tj.crouch); $('tCrouch').dataset.toggle = tj.crouch ? '1' : ''; });
   press('tAim', () => { setZoom(!me.zoom); $('tAim').classList.toggle('on', me.zoom); $('tAim').dataset.toggle = me.zoom ? '1' : ''; });
   press('tReload', () => reload());
+  press('tRev', () => { window.VA.rvHold = true; }, () => { window.VA.rvHold = false; });
+  press('tPing', () => { if (VA.brPing) VA.brPing(); });
+  setInterval(() => { const on = VA.brSq && VA.brSq(); for (const i of ['tRev', 'tPing']) { const e = $(i); if (e) e.style.display = on ? '' : 'none'; } }, 800);
   press('tNext', () => cycleWeapon(1));
   press('tPrev', () => cycleWeapon(-1));
   press('tNade', () => throwNade());

@@ -9,7 +9,7 @@
   const rnd = (a) => a[Math.floor(Math.random() * a.length)];
   const hex = (n) => '#' + (n >>> 0).toString(16).padStart(6, '0');
 
-  const MODES = [['kc', 'Kill Confirmed'], ['ffa', 'Herkes Tek'], ['rocket', 'Roket Arenası'], ['tdm', 'Takım Savaşı'], ['ctf', 'Bayrak Kapmaca'], ['zom', 'Zombi Dalgası'], ['comp', 'Rekabetçi 5v5'], ['big', 'Büyük Savaş (32)'], ['br', 'Battle Royale'], ['rnd', 'Rastgele']];
+  const MODES = [['kc', 'Kill Confirmed'], ['ffa', 'Herkes Tek'], ['rocket', 'Roket Arenası'], ['tdm', 'Takım Savaşı'], ['ctf', 'Bayrak Kapmaca'], ['zom', 'Zombi Dalgası'], ['comp', 'Rekabetçi 5v5'], ['big', 'Büyük Savaş (32)'], ['br', 'Battle Royale'], ['brd', 'BR Duo'], ['brs', 'BR Squad (4)'], ['rnd', 'Rastgele']];
   const MAPS = [[-1, 'Rastgele']].concat((VM.THEMES || []).map((t, i) => [i, t.name || ('Harita ' + (i + 1))]));
   const CATS = [['color', 'Renk'], ['skin', 'Karakter'], ['hat', 'Şapka'], ['back', 'Sırt'], ['gskin', 'Silah Kaplama'], ['coll', 'Koleksiyon'], ['weapon', 'Silah']];
   const NAV = [['shop', '\u{1F6D2}', 'Mağaza'], ['crates', '\u{1F4E6}', 'Kasalar'], ['locker', '\u{1F9E5}', 'Dolap'], ['arsenal', '\u{1F52B}', 'Cephanelik'], ['missions', '\u{1F3AF}', 'Görevler'], ['pass', '\u{1F3AB}', 'Sezon Pası'], ['rank', '\u{1F3C6}', 'Sıralama'], ['club', '\u{1F6E1}', 'Kulüp'], ['friends', '\u{1F465}', 'Arkadaşlar'], ['servers', '\u{1F310}', 'Sunucular'], ['chat', '\u{1F4AC}', 'Sohbet'], ['settings', '⚙', 'Ayarlar']];
@@ -81,6 +81,7 @@
     else if (id === 'rocket') { R(6, 3, 4, 8, '#e8e8e8'); R(7, 1, 2, 2, '#e74c3c'); R(6, 3, 4, 1, '#e74c3c'); R(7, 5, 2, 2, '#4fc3f7'); R(4, 8, 2, 4, '#e74c3c'); R(10, 8, 2, 4, '#e74c3c'); R(7, 11, 2, 2, '#ffb000'); R(7, 13, 2, 2, '#ff6a00'); }
     else if (id === 'tdm') { R(2, 2, 6, 10, '#3a7bd5'); R(8, 2, 6, 10, '#e74c3c'); R(2, 1, 12, 1, '#fff'); R(4, 12, 8, 1, '#8aa'); R(6, 13, 4, 1, '#8aa'); R(7, 14, 2, 1, '#8aa'); R(7, 4, 2, 6, '#fff'); }
     else if (id === 'comp') { R(1, 2, 7, 11, '#3a7bd5'); R(8, 2, 7, 11, '#e74c3c'); R(0, 1, 16, 1, '#ffd23f'); R(0, 13, 16, 1, '#ffd23f'); R(6, 5, 4, 5, '#fff'); R(7, 6, 2, 3, '#ffd23f'); }
+    else if (id === 'brd' || id === 'brs') { R(1, 1, 14, 14, '#2a1f5a'); R(3, 3, 10, 10, '#0e1626'); R(5, 5, 2, 2, '#4dff88'); R(9, 9, 2, 2, '#4dff88'); if (id === 'brs') { R(9, 5, 2, 2, '#4dff88'); R(5, 9, 2, 2, '#4dff88'); } R(7, 7, 2, 2, '#ffd23f'); }
     else if (id === 'br') { R(1, 1, 14, 14, '#2a1f5a'); R(3, 3, 10, 10, '#0e1626'); R(4, 4, 8, 8, '#2f5d3a'); R(6, 6, 4, 4, '#ffd23f'); R(7, 7, 2, 2, '#fff'); R(0, 7, 2, 2, '#a98bff'); R(14, 7, 2, 2, '#a98bff'); }
     else if (id === 'big') { for (let i = 0; i < 16; i++) R(1 + (i % 4) * 4, 2 + ((i / 4) | 0) * 3, 2, 2, i % 3 ? '#ff9f0a' : '#e74c3c'); }
     else if (id === 'ctf') { R(3, 1, 1, 14, '#ddd'); R(4, 2, 9, 6, '#e74c3c'); R(4, 2, 9, 1, '#fff'); R(4, 7, 9, 1, '#b02a1e'); R(2, 14, 4, 1, '#888'); }

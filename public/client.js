@@ -421,7 +421,7 @@ function refreshHud() {
   const all = [...players.values()].sort((a, b) => b.score - a.score || b.kills - a.kills);
   if (TEAMMODE()) { const t = myTeam(); setTxt('score', `MAVİ ${TS[0]} — ${TS[1]} KIRMIZI`); setTxt('leader', MODE === 'ctf' ? ctfStatus(t) : `Takımın: ${TEAMTXT[t]} · hedef ${WIN}`); $('score').style.color = TEAMHEX[t]; }
   else if (MODE === 'zom') { $('score').style.color = '#9be36a'; const z = ZW || [0, 0, 0]; setTxt('score', `DALGA ${Math.max(1, z[0])} / ${WIN}`); setTxt('leader', z[2] > 0 ? `Sonraki dalga ${z[2]} sn · hazırlan` : `Kalan zombi: ${z[1]}`); }
-  else if (MODE === 'br') { $('score').style.color = '#b79bff'; const z = ZONE; setTxt('score', `HAYATTA ${z ? z.al : '-'}`); setTxt('leader', z ? (z.st === 'shrink' ? 'FIRTINA DARALIYOR · evre ' + z.ph : z.st === 'final' ? 'SON ALAN' : 'Daralmaya ' + Math.max(0, Math.round((z.ms - (performance.now() - z.at)) / 1000)) + ' sn · evre ' + z.ph) : 'Hazırlan'); }
+  else if (BRM()) { $('score').style.color = '#b79bff'; const z = ZONE; setTxt('score', `HAYATTA ${z ? z.al : '-'}`); setTxt('leader', z ? (z.st === 'shrink' ? 'FIRTINA DARALIYOR · evre ' + z.ph : z.st === 'final' ? 'SON ALAN' : 'Daralmaya ' + Math.max(0, Math.round((z.ms - (performance.now() - z.at)) / 1000)) + ' sn · evre ' + z.ph) : 'Hazırlan'); }
   else { $('score').style.color = ''; setTxt('score', `${tr(LABEL)} ${p ? p.score : 0} / ${WIN}`); setTxt('leader', all[0] ? `Lider: ${all[0].name} (${all[0].score})` : ''); }
   const key = me.owned.join(',') + '|' + me.w; if (cache.wbar !== key) { cache.wbar = key; buildWbar(); }
 }
@@ -441,7 +441,7 @@ function drawMini() {
   mctx.translate(c, c); mctx.rotate(me.yaw); mctx.imageSmoothingEnabled = false;
   mctx.drawImage(mini, -me.pos.x * S3, -me.pos.z * S3, M.SIZE * S3, M.SIZE * S3);
   const dot = (x, z, color, s) => { mctx.fillStyle = color; mctx.fillRect((x - me.pos.x) * S3 - s / 2, (z - me.pos.z) * S3 - s / 2, s, s); };
-  if (MODE === 'br' && zoneCur) { mctx.strokeStyle = '#a98bff'; mctx.lineWidth = 2; mctx.beginPath(); mctx.arc((zoneCur[0] - me.pos.x) * S3, (zoneCur[1] - me.pos.z) * S3, zoneCur[2] * S3, 0, 6.283); mctx.stroke(); }
+  if (BRM() && zoneCur) { mctx.strokeStyle = '#a98bff'; mctx.lineWidth = 2; mctx.beginPath(); mctx.arc((zoneCur[0] - me.pos.x) * S3, (zoneCur[1] - me.pos.z) * S3, zoneCur[2] * S3, 0, 6.283); mctx.stroke(); }
   M.pickups.forEach((p, i) => { if (!pickupState[i]) return; dot(p.x, p.z, p.kind === 'hp' ? '#ff5a4f' : p.kind === 'armor' ? '#ffb000' : p.kind === 'gren' ? '#8fd45a' : '#66b2ff', 4); });
   for (const t of tagMeshes.values()) dot(t.position.x, t.position.z, '#ffd23f', 4);
   for (const l of lootMeshes.values()) dot(l.position.x, l.position.z, '#' + VW.RARITY_INFO[l.userData.r].color.toString(16).padStart(6, '0'), 5);
@@ -485,8 +485,8 @@ function connect(info) {
 function resetLoadout(m) { me.owned = m.owned || [0, 1, 2]; me.gren = m.gren == null ? 2 : m.gren; me.w = m.w == null ? 2 : m.w; me.ammo = WP.map((w, i) => magOf(i)); me.reloadEnd = 0; me.armor = 0; me.hp = 100; setZoom(false); vmCur = -1; me.drawT = 0; me.fireT = 1; cache.wbar = ''; sfx.draw(); }
 function applyRound(m) {
   roundOver = false; MODE = m.mode; WIN = m.win; LABEL = m.label;
-  buildMap(m.seed, m.theme); clearTags(); clearProjs(); (m.loot || []).forEach(addLoot); ZONE = null; BRP = 0; zoneHide();
-  TS = m.ts || [0, 0]; $('mode').textContent = (MODE === 'kc' ? 'KILL CONFIRMED' : MODE === 'ffa' ? 'HERKES TEK' : MODE === 'tdm' ? 'TAKIM SAVAŞI' : MODE === 'ctf' ? 'BAYRAK KAPMACA' : MODE === 'zom' ? 'ZOMBİ DALGASI' : MODE === 'comp' ? 'REKABETÇİ 5v5' : MODE === 'big' ? 'BÜYÜK SAVAŞ' : MODE === 'br' ? 'BATTLE ROYALE' : 'ROKET ARENASI'); $('mapname').textContent = tr(M.name);
+  buildMap(m.seed, m.theme); clearTags(); clearProjs(); (m.loot || []).forEach(addLoot); ZONE = null; BRP = 0; zoneHide(); clearBR();
+  TS = m.ts || [0, 0]; $('mode').textContent = (MODE === 'kc' ? 'KILL CONFIRMED' : MODE === 'ffa' ? 'HERKES TEK' : MODE === 'tdm' ? 'TAKIM SAVAŞI' : MODE === 'ctf' ? 'BAYRAK KAPMACA' : MODE === 'zom' ? 'ZOMBİ DALGASI' : MODE === 'comp' ? 'REKABETÇİ 5v5' : MODE === 'big' ? 'BÜYÜK SAVAŞ' : MODE === 'br' ? 'BATTLE ROYALE' : MODE === 'brd' ? 'BR DUO' : MODE === 'brs' ? 'BR SQUAD' : 'ROKET ARENASI'); $('mapname').textContent = tr(M.name);
   if (m.pk) setPickups(m.pk);
   setFlags(m.fl); ZW = m.zw || 0;
 }
@@ -494,11 +494,34 @@ function clearTags() { for (const m of tagMeshes.values()) scene.remove(m); tagM
 function clearProjs() { for (const m of projMeshes.values()) scene.remove(m); projMeshes.clear(); }
 
 
+const BRM = () => MODE === 'br' || MODE === 'brd' || MODE === 'brs';
 // ---- battle royale: fırtına alanı ----
+const DOWNM = new Map(), SDROPS = [], MARKS = []; let RVP = null, specId = 0, rvEl = null, specEl = null;
 let ZONE = null, BRP = 0, zoneWall = null, zoneRing = null, zoneCur = null, brWarn = null;
 function zoneHide() { if (zoneWall) zoneWall.visible = false; if (zoneRing) zoneRing.visible = false; if (brWarn) brWarn.style.display = 'none'; zoneCur = null; }
+function clearBR() { for (const g of DOWNM.values()) scene.remove(g); DOWNM.clear(); for (const o of SDROPS) scene.remove(o.m); SDROPS.length = 0; for (const o of MARKS) scene.remove(o.m); MARKS.length = 0; specId = 0; if (specEl) specEl.style.display = 'none'; if (rvEl) rvEl.style.display = 'none'; me.down = false; }
+function brTick() {
+  const now = performance.now();
+  for (let i = SDROPS.length - 1; i >= 0; i--) if (now - SDROPS[i].t > 90000) { scene.remove(SDROPS[i].m); SDROPS.splice(i, 1); }
+  for (let i = MARKS.length - 1; i >= 0; i--) if (now - MARKS[i].t > 7000) { scene.remove(MARKS[i].m); MARKS.splice(i, 1); }
+  if (!rvEl) { rvEl = document.createElement('div'); rvEl.style.cssText = 'position:fixed;left:50%;bottom:26%;transform:translateX(-50%);z-index:6;font:700 16px var(--hud);color:#fff;background:rgba(0,0,0,.6);padding:6px 14px;border:2px solid #4dff88;display:none;pointer-events:none;text-align:center'; document.body.appendChild(rvEl); }
+  if (!specEl) { specEl = document.createElement('div'); specEl.style.cssText = 'position:fixed;left:50%;bottom:9%;transform:translateX(-50%);z-index:6;font:700 15px var(--hud);color:#fff;background:rgba(0,0,0,.55);padding:6px 14px;display:none;text-align:center'; document.body.appendChild(specEl); }
+  if (!me.drop) { const mg = $('msg'); if (mg && mg.style.display !== 'none' && /^PARAŞÜT/.test(mg.textContent)) showMsg('', 0); }
+  const mine = players.get(myId); let near = null;
+  if (me.alive && mine && (MODE === 'brd' || MODE === 'brs')) for (const p of players.values()) if (p.dn && p.sq === mine.sq && Math.hypot(p.p[0] - me.pos.x, p.p[2] - me.pos.z) < 3.2) near = p;
+  if (near) { const k = RVP && now - RVP.t < 700 ? Math.round(RVP.k * 100) : 0; rvEl.style.display = 'block'; rvEl.textContent = (k ? 'KALDIRILIYOR %' + k : (TOUCH ? 'KALDIR tuşuna basılı tut' : 'F basılı tut: ' + near.name + ' kaldır')); } else rvEl.style.display = 'none';
+  // izleme
+  const spectating = BRM() && !me.alive && !me.down && !roundOver && connected;
+  if (spectating) {
+    const al = [...players.values()].filter((p) => p.alive && p.id !== myId);
+    let t = players.get(specId); if (!t || !t.alive) { t = (mine && al.find((p) => p.sq === mine.sq)) || al[Math.floor(Math.random() * al.length)]; specId = t ? t.id : 0; }
+    specEl.style.display = specId ? 'block' : 'none'; if (specId && t) specEl.textContent = 'İZLENEN: ' + t.name + (TOUCH ? '  ·  ekrana dokun: sonraki' : '  ·  tıkla / Tab: sonraki');
+  } else { specId = 0; specEl.style.display = 'none'; }
+}
+function specNext() { const al = [...players.values()].filter((p) => p.alive && p.id !== myId); if (!al.length) return; const i = al.findIndex((p) => p.id === specId); specId = al[(i + 1) % al.length].id; }
 function zoneTick() {
-  if (MODE !== 'br' || !ZONE) return zoneHide();
+  brTick();
+  if (!BRM() || !ZONE) return zoneHide();
   try {
     if (!zoneWall) {
       zoneWall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 44, 56, 1, true), new THREE.MeshBasicMaterial({ color: 0x8a5cff, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false }));
@@ -571,15 +594,24 @@ function lootLabel(title, sub, col) {
   if (sub) { x.font = '600 24px sans-serif'; x.lineWidth = 5; x.strokeText(sub, 160, 74); x.fillStyle = '#e8eef6'; x.fillText(sub, 160, 74); }
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false })); sp.scale.set(2.5, 0.75, 1); return sp;
 }
+const ITEM_R = { band: 0, med: 1, vest: 1, vest2: 2 }, ITEM_N = { band: 'Bandaj +25', med: 'Medkit +75', vest: 'Yelek +40', vest2: 'Ağır Zırh +100' };
+function itemMesh(it) {
+  const g = new THREE.Group(), add = (...a) => g.add(box(...a));
+  if (it === 'band') { add(0.34, 0.12, 0.34, 0xf2f2f2, 0, 0, 0); add(0.22, 0.14, 0.06, 0xe53935, 0, 0, 0); add(0.06, 0.14, 0.22, 0xe53935, 0, 0, 0); }
+  else if (it === 'med') { add(0.5, 0.38, 0.32, 0xf5f5f5, 0, 0, 0); add(0.28, 0.1, 0.34, 0xe53935, 0, 0, 0); add(0.1, 0.28, 0.34, 0xe53935, 0, 0, 0); add(0.2, 0.06, 0.1, 0x9e9e9e, 0, 0.22, 0); }
+  else if (it === 'vest') { add(0.5, 0.6, 0.26, 0x2f7bff, 0, 0, 0); add(0.52, 0.1, 0.28, 0x143c8a, 0, 0.08, 0); add(0.12, 0.62, 0.28, 0x143c8a, 0, 0, 0); }
+  else { add(0.56, 0.66, 0.3, 0x8e44ad, 0, 0, 0); add(0.58, 0.1, 0.32, 0xffd23f, 0, 0.2, 0); add(0.58, 0.1, 0.32, 0xffd23f, 0, -0.16, 0); add(0.14, 0.68, 0.32, 0x4a148c, 0, 0, 0); }
+  return g;
+}
 function addLoot(l) {
-  if (lootMeshes.has(l.id) || !WP[l.w]) return;
-  const r = VW.RARITY[l.w] | 0, col = VW.RARITY_INFO[r].color, g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
-  const gm = makeGun(l.w, undefined, l.cl | 0); gm.rotation.y = Math.PI / 2; gm.scale.setScalar(1.5); inner.add(gm); inner.position.y = 0.95;
+  if (lootMeshes.has(l.id) || (!l.it && !WP[l.w])) return;
+  const r = l.it ? ITEM_R[l.it] | 0 : VW.RARITY[l.w] | 0, col = VW.RARITY_INFO[r].color, g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+  let gm; if (l.it) { gm = itemMesh(l.it); gm.scale.setScalar(1.4); } else { gm = makeGun(l.w, undefined, l.cl | 0); gm.rotation.y = Math.PI / 2; gm.scale.setScalar(1.5); } inner.add(gm); inner.position.y = 0.95;
   const bw = 0.55 + r * 0.12, beam = new THREE.Mesh(blockGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.2, depthWrite: false })); beam.scale.set(bw, 3.2 + r * 0.8, bw); beam.position.y = 1.6 + r * 0.4; g.add(beam);
   const core = new THREE.Mesh(blockGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.18, depthWrite: false })); core.scale.set(0.16, 3.2 + r * 0.8, 0.16); core.position.y = beam.position.y; g.add(core);
   const ring = new THREE.Mesh(blockGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.6, depthWrite: false })); const rs = 1.1 + r * 0.15; ring.scale.set(rs, 0.04, rs); ring.position.y = 0.05; g.add(ring);
   const shadow = new THREE.Mesh(blockGeo, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false })); shadow.scale.set(0.9, 0.02, 0.9); shadow.position.y = 0.03; g.add(shadow);
-  let lab = null; try { lab = lootLabel(WP[l.w].name, (l.cl ? (VColls.LIST[l.cl] || {}).name + ' · ' : '') + (l.n ? String(l.n).slice(0, 14) + (l.h ? '' : ' (bot)') : ''), col); lab.position.y = 2.3 + r * 0.2; g.add(lab); } catch (e) {}
+  let lab = null; try { lab = lootLabel(l.it ? ITEM_N[l.it] : WP[l.w].name, (l.cl ? (VColls.LIST[l.cl] || {}).name + ' · ' : '') + (l.n ? String(l.n).slice(0, 14) + (l.h ? '' : ' (bot)') : ''), col); lab.position.y = 2.3 + r * 0.2; g.add(lab); } catch (e) {}
   g.position.set(l.p[0], l.p[1], l.p[2]); g.userData = { inner, beam, core, ring, shadow, lab, rs, ph: Math.random() * 6, w: l.w, r, born: performance.now(), life: 30000, spin: (Math.random() < 0.5 ? -1 : 1), spark: 0 };
   scene.add(g); lootMeshes.set(l.id, g);
   burst(g.position.clone().setY(g.position.y + 0.8), col, 8 + r * 6, 4 + r, 0.18, 0.6, 6);
@@ -651,7 +683,7 @@ function onMsg(m) {
       players.clear(); clearAvatars();
       m.players.forEach((p) => { players.set(p.id, p); if (p.id !== myId) ensureAvatar(p); });
       m.tags.forEach(addTag); (m.loot || []).forEach(addLoot);
-      me.pos.set(...m.p); me.vel.set(0, 0, 0); me.kb.set(0, 0, 0); me.alive = true; me.yaw = 0; me.pitch = 0;
+      me.pos.set(...m.p); me.vel.set(0, 0, 0); me.kb.set(0, 0, 0); me.alive = true; me.yaw = 0; me.pitch = 0; me.drop = BRM() && m.p[1] > 8; if (me.drop) { me.onGround = false; showMsg('PARAŞÜT<small>WASD ile yönlen, yere inince savaş başlar</small>', 2500); }
       resetLoadout(m);
       startPlaying();
       setTimeout(() => { if (me.alive) startShield(3500); }, 300);
@@ -681,9 +713,9 @@ function onMsg(m) {
     case 'chat': chatLine(m.name, m.text, m.id === myId); break;
     case 'tag': addTag(m); break;
     case 'loot': addLoot(m); break;
-    case 'lootGone': { const o = removeLoot(m.id); if (o && m.kind === 'take') { const col = VW.RARITY_INFO[o.userData.r].color; burst(o.position.clone().setY(o.position.y + 1), col, 14, 4, 0.22, 0.6, 0); if (m.by !== myId) { const q = players.get(m.by); if (q && o.userData.r >= 2) feed(`<b>${esc(q.name)}</b> ${esc(WP[m.w].name)} aldı`); } } break; }
+    case 'lootGone': { const o = removeLoot(m.id); if (o && m.kind === 'take') { const col = VW.RARITY_INFO[o.userData.r].color; burst(o.position.clone().setY(o.position.y + 1), col, 14, 4, 0.22, 0.6, 0); if (m.by !== myId) { const q = players.get(m.by); if (q && o.userData.r >= 2 && WP[m.w]) feed(`<b>${esc(q.name)}</b> ${esc(WP[m.w].name)} aldı`); } } break; }
     case 'tagGone': removeTag(m.id); if (m.kind === 'confirm' && m.by === myId) { sfx.tag(); reward(5, 10, 'künye'); } break;
-    case 'respawn': me.pos.set(...m.p); me.vel.set(0, 0, 0); me.kb.set(0, 0, 0); me.alive = true; resetLoadout(m); showMsg('', 0); killerInfo = null; if (m.sh) startShield(m.sh); break;
+    case 'respawn': if (m.hp) me.hp = m.hp; me.down = false; me.pos.set(...m.p); me.vel.set(0, 0, 0); me.kb.set(0, 0, 0); me.alive = true; resetLoadout(m); showMsg('', 0); killerInfo = null; if (m.sh) startShield(m.sh); break;
     case 'own': if (me.owned.indexOf(m.w) < 0) me.owned.push(m.w); me.ammo[m.w] = magOf(m.w); pop(WP[m.w].name + ' alındı'); sfx.pick('w'); break;
     case 'got': me.hp = m.hp; me.armor = m.ar; me.gren = m.gren; sfx.pick(m.kind); if (m.kind === 'hp') pop('+ SAĞLIK'); else if (m.kind === 'armor') pop('+ ZIRH'); else if (m.kind === 'gren') pop('+ BOMBA'); break;
     case 'pk': pickupState[m.i] = !!m.on; if (pickupMeshes[m.i]) pickupMeshes[m.i].g.visible = !!m.on; break;
@@ -699,13 +731,25 @@ function onMsg(m) {
       showResults(m);
       break;
     case 'rdy': showReady(m); break;
+    case 'down': {
+      const old = DOWNM.get(m.id); if (old) { scene.remove(old); DOWNM.delete(m.id); }
+      if (m.id === myId) { if (m.f) { me.down = false; if (!m.rev) { try { showMsg('', 0); } catch (e) {} } } }
+      if (!m.f) { const g = new THREE.Group(), q = players.get(m.id); const bm = new THREE.Mesh(blockGeo, new THREE.MeshBasicMaterial({ color: 0x4dff88, transparent: true, opacity: 0.3, depthWrite: false })); bm.scale.set(0.5, 6, 0.5); bm.position.y = 3; g.add(bm);
+        const rg = new THREE.Mesh(blockGeo, new THREE.MeshBasicMaterial({ color: 0x4dff88, transparent: true, opacity: 0.7, depthWrite: false })); rg.scale.set(1.6, 0.05, 1.6); rg.position.y = 0.05; g.add(rg);
+        try { const lb = lootLabel('YERDE', q ? q.name : '', 0x4dff88); lb.position.y = 2.2; g.add(lb); } catch (e) {}
+        g.position.set(m.p[0], m.p[1], m.p[2]); scene.add(g); DOWNM.set(m.id, g); }
+      break;
+    }
+    case 'sdrop': { const g = new THREE.Group(), bm = new THREE.Mesh(blockGeo, new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.28, depthWrite: false })); bm.scale.set(1.2, 40, 1.2); bm.position.y = 20; g.add(bm); g.position.set(m.p[0], m.p[1], m.p[2]); scene.add(g); SDROPS.push({ m: g, t: performance.now(), p: m.p }); pop('HAVA DESTEĞİ düştü!'); try { sfx.pick('w'); } catch (e) {} break; }
+    case 'mark': { const g = new THREE.Group(), bm = new THREE.Mesh(blockGeo, new THREE.MeshBasicMaterial({ color: 0x5fd0ff, transparent: true, opacity: 0.4, depthWrite: false })); bm.scale.set(0.3, 8, 0.3); bm.position.y = 4; g.add(bm); try { const lb = lootLabel('\u25BC', (players.get(m.from) || {}).name || '', 0x5fd0ff); lb.position.y = 8.6; lb.scale.set(5, 1.5, 1); g.add(lb); } catch (e) {} g.position.set(m.p[0], m.p[1], m.p[2]); scene.add(g); MARKS.push({ m: g, t: performance.now(), p: m.p }); pop('İşaret'); break; }
+    case 'rvp': RVP = { k: m.k, t: performance.now() }; break;
     case 'zone': ZONE = Object.assign({ at: performance.now() }, m); break;
-    case 'br': BRP = m.place || 0; if (m.late) showMsg('Maç sürüyor<small>Tur bitince yeni maça katılacaksın</small>', 0); break;
+    case 'br': if (m.down) { me.down = true; showMsg('YERDESİN<small>Takım arkadaşın seni F ile kaldırabilir &middot; 40 sn</small>', 0); } BRP = m.place || 0; if (m.place) me.down = false; if (m.late) showMsg('Maç sürüyor<small>Tur bitince yeni maça katılacaksın</small>', 0); break;
     case 'newround':
       MS = { kills: 0, deaths: 0, heads: 0 }; hideResults();
       applyRound(m); showMsg('', 0);
       clearAvatars();
-      for (const p of m.players) { players.set(p.id, p); if (p.id !== myId) ensureAvatar(p); if (p.id === myId) { me.pos.set(...p.p); me.vel.set(0, 0, 0); me.kb.set(0, 0, 0); me.alive = true; resetLoadout(p); } }
+      for (const p of m.players) { players.set(p.id, p); if (p.id !== myId) ensureAvatar(p); if (p.id === myId) { me.pos.set(...p.p); me.vel.set(0, 0, 0); me.kb.set(0, 0, 0); me.alive = true; resetLoadout(p); if (BRM()) { me.drop = true; me.onGround = false; showMsg('PARAŞÜT<small>WASD ile yönlen, yere inince savaş başlar</small>', 2500); } } }
       if (!locked && document.body.classList.contains('playing')) { paused = true; document.body.classList.add('paused'); syncPauseUi(); }
       break;
   }
@@ -750,7 +794,7 @@ function onSnap(m) {
     seen.add(p.id);
     const old = players.get(p.id) || {}; players.set(p.id, Object.assign(old, p));
     if (p.id === myId) {
-      if (me.alive && !p.alive) { me.alive = false; me.vel.set(0, 0, 0); setZoom(false); const k = killerInfo; if (MODE === 'br') showMsg(`ELENDİN &middot; #${BRP || '?'}<small>${k && !k.self ? esc(k.name) + ' seni vurdu' : 'Fırtına seni yakaladı'} &middot; tur bitince yeni maç başlar</small>`, 0); else showMsg(k && !k.self ? `${esc(k.name)} seni vurdu<small>${esc(weaponName(k.w))} &middot; ${MODE === 'zom' ? 'sonraki dalgada canlanacaksın' : '3 sn içinde yeniden doğacaksın'}</small>` : `Öldün<small>${MODE === 'zom' ? 'sonraki dalgada canlanacaksın' : '3 sn içinde yeniden doğacaksın'}</small>`, 0); }
+      if (me.alive && !p.alive) { me.alive = false; me.vel.set(0, 0, 0); setZoom(false); const k = killerInfo; if (BRM()) showMsg(`ELENDİN &middot; #${BRP || '?'}<small>${k && !k.self ? esc(k.name) + ' seni vurdu' : 'Fırtına seni yakaladı'} &middot; tur bitince yeni maç başlar</small>`, 0); else showMsg(k && !k.self ? `${esc(k.name)} seni vurdu<small>${esc(weaponName(k.w))} &middot; ${MODE === 'zom' ? 'sonraki dalgada canlanacaksın' : '3 sn içinde yeniden doğacaksın'}</small>` : `Öldün<small>${MODE === 'zom' ? 'sonraki dalgada canlanacaksın' : '3 sn içinde yeniden doğacaksın'}</small>`, 0); }
       me.hp = p.hp; me.armor = p.ar;
     } else {
       const a = ensureAvatar(p); a.target.set(...p.p); a.yaw = p.yaw; a.head.rotation.x = -p.pitch * 0.8; a.group.visible = p.alive; a.body.scale.y = p.cr ? 0.78 : 1;
@@ -871,7 +915,7 @@ addEventListener('keydown', (e) => {
   const tag = e.target && e.target.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA') return;
   if (!document.body.classList.contains('playing')) return;
-  if (e.code === 'Tab') { e.preventDefault(); $('board').style.display = 'block'; refreshBoard(); return; }
+  if (e.code === 'Tab') { e.preventDefault(); if (specId && !roundOver) { specNext(); return; } $('board').style.display = 'block'; refreshBoard(); return; }
   if (e.code === 'Enter') { e.preventDefault(); if (!paused) openChat(); return; }
   if (e.repeat) { keys[e.code] = true; return; }
   keys[e.code] = true;
@@ -879,6 +923,7 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'KeyG') throwNade();
   else if (e.code === 'KeyQ' || e.code === 'KeyX') dash();
   else if (e.code === 'KeyV') quickMelee();
+  else if (e.code === 'KeyZ') brPing();
   else { const n = parseInt(e.key, 10); if (n >= 1 && n <= SLOTS.length) cycleSlot(n - 1); }
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === 'Tab') $('board').style.display = 'none'; });
@@ -907,6 +952,18 @@ addEventListener('mouseup', (e) => { if (e.button === 0) mouseDown = false; if (
 addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ---------- fizik ----------
+function brPing() {
+  if (!BRM() || !me.alive || (MODE !== 'brd' && MODE !== 'brs')) return;
+  const { f } = camBasis(), o = [camera.position.x, camera.position.y, camera.position.z], t = M.raycast(o, [f.x, f.y, f.z], 90), d = isFinite(t) ? Math.max(0.5, t - 0.3) : 60;
+  send({ t: 'mark', p: [+(o[0] + f.x * d).toFixed(1), +(o[1] + f.y * d).toFixed(1), +(o[2] + f.z * d).toFixed(1)] });
+}
+setInterval(() => {
+  if (!BRM() || !me.alive || !(keys.KeyF || (window.VA && VA.rvHold))) return;
+  const mine = players.get(myId); if (!mine) return; let best = null, bd = 3.3;
+  for (const p of players.values()) if (p.dn && p.sq === mine.sq) { const d = Math.hypot(p.p[0] - me.pos.x, p.p[2] - me.pos.z); if (d < bd) { bd = d; best = p; } }
+  if (best) send({ t: 'rv', id: best.id });
+}, 250);
+addEventListener('pointerdown', () => { if (specId && !roundOver) specNext(); });
 function physics(dt) {
   const want = !!(keys.ControlLeft || keys.KeyC || tj.crouch) && me.alive;
   if (want && !me.crouch) me.crouch = true;
@@ -923,9 +980,11 @@ function physics(dt) {
   }
   me.sprinting = sprint && me.onGround;
   if (me.dashT > 0) { me.dashT -= dt; ix = me.dashDir.x * 17; iz = me.dashDir.z * 17; }
+  if (me.drop) { ix *= 1.7; iz *= 1.7; }
   me.vel.x = ix; me.vel.z = iz;
   me.kb.multiplyScalar(Math.max(0, 1 - dt * (me.onGround ? 7 : 1.4)));
   me.vel.y = Math.max(-45, me.vel.y - 24 * dt);
+  if (me.drop) { if (me.onGround || !me.alive) me.drop = false; else me.vel.y = Math.max(me.vel.y, -3.6); }
   const h = me.crouch ? 1.2 : 1.8;
   const mvx = (me.vel.x + me.kb.x) * dt, mvz = (me.vel.z + me.kb.z) * dt;
   if (!M.solidBox(me.pos.x + mvx, me.pos.y, me.pos.z, RAD, h)) me.pos.x += mvx; else me.kb.x = 0;
@@ -991,6 +1050,7 @@ function frame(now) {
   me.bob += dt * hv * 1.9; me.recoil = Math.max(0, me.recoil - dt * 9);
   const bobY = alive && me.onGround ? Math.sin(me.bob * 2) * 0.012 * Math.min(1, hv / 5) : 0;
   shake = Math.max(0, shake - dt * 2.2);
+  if (specId && players.get(specId)) { const sp = players.get(specId), sa = avatars.get(specId), pp = sa ? sa.group.position : null, bx = pp ? pp.x : sp.p[0], by = pp ? pp.y : sp.p[1], bz = pp ? pp.z : sp.p[2]; camera.position.set(bx + Math.sin(sp.yaw) * 3.2, by + 2.1, bz + Math.cos(sp.yaw) * 3.2); camera.rotation.set(-0.18, sp.yaw, 0); renderer.render(scene, camera); return; }
   camera.position.set(me.pos.x + (Math.random() - 0.5) * shake * 0.25, me.pos.y + (alive ? me.eye : 0.35) + bobY + (Math.random() - 0.5) * shake * 0.25, me.pos.z + (Math.random() - 0.5) * shake * 0.25);
   camera.rotation.set(me.pitch + me.recoil * 0.012, me.yaw, alive ? 0 : 0.7);
   animateViewmodel(dt, now, hv, alive);
@@ -1130,6 +1190,7 @@ const VA = {
 };
 VA.dbg = { get: () => ({ MODE, FL, flags: flagG.length, bases: baseG.length, myId, team: myTeam(), TS, zombie: typeof ZW !== 'undefined' ? ZW : null }), onMsg };
 // touch.js için denetimli erişim (client.js bir IIFE içinde)
+VA.brPing = brPing; VA.brSq = () => MODE === 'brd' || MODE === 'brs';
 VA.T = { quickMelee, TOUCH, tj, keys, WP, S, me, get locked() { return locked; }, get paused() { return paused; }, set mouseDown(v) { mouseDown = v; }, tryFire, setZoom, reload, cycleWeapon, throwNade, dash, refreshBoard, onLockChange, setWeapon, $ };
 window.VA = VA;
 requestAnimationFrame(frame);

@@ -143,3 +143,12 @@ Sürekli açık kalma için bkz. **DEPLOY.md** (Fly.io, VPS + systemd + Caddy, R
 - Yeni mod Battle Royale (32 kişi): silahsız başlarsın (bıçak+tabanca), yerdeki 44 silahı topla, küçülen fırtına alanında kal. Canlanma yok, son hayatta kalan kazanır; yerleşim sırası gösterilir. Fırtına 5 evrede daralır, dışarıdaki can kaybeder (2→16 can/sn). Botlar alana girer ve silah toplar.
 - Yeni harita: Çöl Kasabası (kum tepeleri, kerpiç evler, minareler, palmiyeler). Tüm modlarda döner.
 - İstemci: HAYATTA sayacı, fırtına duvarı + sonraki alan halkası, minimap çemberi, fırtına uyarısı.
+
+## Battle Royale 2.0
+- Modlar: Solo, **BR Duo** (2 kişilik takım), **BR Squad** (4 kişilik takım). Takım arkadaşları yeşil isim/radar noktasıdır.
+- **Paraşüt**: maç havadan başlar, WASD ile yönlen, yere inince savaş.
+- **Eşyalar**: Bandaj +25, Medkit +75, Yelek +40, Ağır Zırh +100 (yerde nadirliğe göre renkli). Silahlar nadirlik ağırlıklı dağılır (güçlü silah az çıkar).
+- **Hava desteği**: periyodik altın ışıklı sandık düşer, içinde nadir silah/zırh.
+- **Yere düşme + kaldırma**: takımlı modda ölünce önce yere düşersin (40 sn); takım arkadaşı **F** (mobilde KALDIR) basılı tutarak kaldırır.
+- **İşaret (ping)**: **Z** (mobilde İŞARET) baktığın noktayı takıma gösterir.
+- **İzleme**: elendikten sonra takım arkadaşını (yoksa herhangi birini) üçüncü şahıs izlersin; tık/Tab/dokun ile sonraki.
