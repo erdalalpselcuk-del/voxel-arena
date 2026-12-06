@@ -46,8 +46,8 @@
     { name: 'Siber Korsan', head: 0xd9a066, eye: 0x111111, pattern: 'suit', s: { b: 0x1a1030, t: 0xff2bd6, m: 'pirate', glow: 1, fx: 'plasma' } },
     { name: 'Ejder Şövalyesi', head: 0xd9a066, eye: 0xffd23f, pattern: 'suit', s: { b: 0x0f3b2a, t: 0x7dffb0, m: 'knight', glow: 1, fx: 'dragon' } },
   ];
-  const HATS = ['Şapkasız', 'Kep', 'Taç', 'Miğfer', 'Anten', 'Boynuz', 'Kovboy', 'Silindir', 'Halka', 'Korsan', 'Cadı', 'Aşçı', 'Noel', 'Mohawk', 'Baret', 'Şövalye Miğferi', 'Alev', 'Kral Tacı', 'Ördek', 'Kulaklık', 'Siber Vizör', 'Mantar', 'Elmas Taç', 'Basket Bandı'];
-  const BACKS = ['Yok', 'Sırt Çantası', 'Pelerin', 'Kanatlar', 'Jetpack', 'Kılıç', 'Ok Kılıfı', 'Kalkan', 'Şeytan Kanatları', 'Dalgıç Tüpü', 'Gitar', 'Gökkuşağı Pelerin', 'Roket Çantası', 'Altın Kanatlar', 'Basket Topu'];
+  const HATS = ['Şapkasız', 'Kep', 'Taç', 'Miğfer', 'Anten', 'Boynuz', 'Kovboy', 'Silindir', 'Halka', 'Korsan', 'Cadı', 'Aşçı', 'Noel', 'Mohawk', 'Baret', 'Şövalye Miğferi', 'Alev', 'Kral Tacı', 'Ördek', 'Kulaklık', 'Siber Vizör', 'Mantar', 'Elmas Taç', 'Basket Bandı', 'Viking Miğferi', 'Tavşan Kulakları', 'Parti Şapkası', 'Uzay Kaskı'];
+  const BACKS = ['Yok', 'Sırt Çantası', 'Pelerin', 'Kanatlar', 'Jetpack', 'Kılıç', 'Ok Kılıfı', 'Kalkan', 'Şeytan Kanatları', 'Dalgıç Tüpü', 'Gitar', 'Gökkuşağı Pelerin', 'Roket Çantası', 'Altın Kanatlar', 'Basket Topu', 'Paraşüt Paketi', 'Buz Kanatları', 'Tilki Kuyruğu'];
   const GSKINS = [
     { name: 'Standart', color: null }, { name: 'Kızıl', color: 0xc0392b }, { name: 'Neon Mavi', color: 0x2aa8ff },
     { name: 'Orman', color: 0x4f7a3a }, { name: 'Altın', color: 0xffd23f }, { name: 'Mor', color: 0x8e44ad },
@@ -63,8 +63,8 @@
   const CATALOG = {
     color: COLORS.map((c, i) => Object.assign({ id: i, name: COLOR_NAMES[i], hex: c }, i < 6 ? px(0) : px(100 + (i - 6) * 30))),
     skin: spec(SKINS.map((x) => ({ name: x.name })), [px(0), px(400), px(600), px(500), gem(25), gem(60), px(700), px(650), gem(40), px(800), px(750), px(600), pass(3), pass(2), px(900), pass(3), pass(3), pass(3), gem(120), px(1200), px(1500), gem(150), gem(90), gem(110), gem(100), px(1800), px(1400), gem(160), pass(3), pass(3), pass(2), pass(2), pass(3), pass(3), gem(220), pass(2), gem(170), gem(130), gem(200), px(1700), gem(140), gem(260)]),
-    hat: spec(HATS.map((n) => ({ name: n })), [px(0), px(150), gem(20), px(250), px(100), px(300), px(350), px(400), gem(15), px(300), px(350), px(200), px(250), px(300), px(200), px(500), pass(3), pass(3), px(400), px(350), pass(2), px(450), pass(3), px(900)]),
-    back: spec(BACKS.map((n) => ({ name: n })), [px(0), px(200), px(350), gem(30), px(500), px(250), px(300), px(350), pass(2), px(400), px(450), pass(3), pass(2), pass(3), px(1000)]),
+    hat: spec(HATS.map((n) => ({ name: n })), [px(0), px(150), gem(20), px(250), px(100), px(300), px(350), px(400), gem(15), px(300), px(350), px(200), px(250), px(300), px(200), px(500), pass(3), pass(3), px(400), px(350), pass(2), px(450), pass(3), px(900), px(550), px(320), px(260), gem(75)]),
+    back: spec(BACKS.map((n) => ({ name: n })), [px(0), px(200), px(350), gem(30), px(500), px(250), px(300), px(350), pass(2), px(400), px(450), pass(3), pass(2), pass(3), px(1000), px(480), gem(95), px(380)]),
     gskin: GSKINS.map((x, i) => Object.assign({ id: i, name: x.name, hex: x.color }, [px(0), px(300), px(300), px(400), gem(40), px(300), px(300), px(300), px(350), px(350), pass(2), px(400), gem(35), px(400), px(400), pass(3), pass(3)][i])),
     weapon: Object.keys(WEAPON_NAMES).map(Number).map((i) => Object.assign({ id: i, name: WEAPON_NAMES[i] }, { 0: px(0), 1: px(0), 2: px(0), 3: px(0), 4: px(0), 5: px(0), 15: px(150), 8: px(300), 9: px(500), 10: px(450), 11: px(400), 12: gem(25), 6: px(300), 7: gem(20), 13: gem(25), 14: gem(40), 16: px(350), 17: pass(2), 18: gem(30), 19: px(450), 20: px(550), 21: px(500), 22: px(450), 23: gem(30), 24: pass(3), 25: gem(25), 26: px(600), 27: pass(3), 28: gem(35), 29: gem(55), 30: px(500), 31: gem(80) }[i])),
     coll: (root.VColls ? root.VColls.LIST : []).map((c, i) => Object.assign({ id: i, name: c.name, r: c.r, desc: c.desc }, c.price.cur === 'pass' ? pass(c.r) : c.price.cur === 'gem' ? gem(c.price.n) : px(c.price.n))),

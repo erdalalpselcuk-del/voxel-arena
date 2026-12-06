@@ -156,3 +156,9 @@ Sürekli açık kalma için bkz. **DEPLOY.md** (Fly.io, VPS + systemd + Caddy, R
 ## Düzeltme + yeni mağaza ürünleri
 - Mod seçici ekranı çöküyordu (Rekabetçi/Büyük/BR modlarının açıklaması eksikti) → düzeltildi; Duo/Squad seçilebilir.
 - 5 yeni karakter skini (Gece Avcısı, Lav Golemi, Kraliyet Muhafızı, Siber Korsan, Ejder Şövalyesi) ve 5 yeni silah boyası (Sakura, Radyoaktif, Gece Yarısı, Bakır, Prizma).
+
+## Battle Royale 3.0: sandıklar, arabalar, yeni haritalar
+- **Sandıklar**: haritada 16 sandık; yanında **F** (mobilde AÇ/KALDIR) basılı tut → kapak açılır, 3 eşya (silah + 2 iyileşme/zırh) fırlar.
+- **Arabalar**: her BR maçında 5 araba. **E** (mobilde BİN/İN) ile bin/in; W/S gaz-fren, A/D direksiyon, Boşluk el freni. Çarpınca hasar verir (takım arkadaşına vermez), sürücü ateş edemez; radar'da mavi nokta.
+- **Haritalar**: Kar Köyü (çam ormanı, karlı köy) ve Gece Şehri (karanlık çatılar).
+- **Eşyalar**: şapkalar Viking, Tavşan Kulakları, Parti Şapkası, Uzay Kaskı; sırt: Paraşüt Paketi, Buz Kanatları, Tilki Kuyruğu.

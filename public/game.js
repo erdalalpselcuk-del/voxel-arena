@@ -40,7 +40,7 @@
   }
 
   function Game(opts) {
-    this.send = opts.send;
+    this.send = opts.send; this.dbg = opts.dbg;
     this.broadcast = opts.broadcast;
     this.rotate = !!opts.rotate; this.onEnd = opts.onEnd || null;
     this.modeKey = opts.mode || 'kc';
@@ -155,7 +155,7 @@
   };
 
   G.pub = function (p) {
-    return { id: p.id, name: p.name, p: p.pos.map((v) => +v.toFixed(2)), yaw: +p.yaw.toFixed(3), pitch: +p.pitch.toFixed(3), hp: Math.round(p.hp), ar: Math.round(p.armor), alive: p.alive, dn: p.down ? 1 : 0, sq: p.sq | 0, w: p.w, score: p.score, kills: p.kills, deaths: p.deaths, c: p.color, tm: p.team | 0, hat: p.hat, sk: p.skin, bk: p.back, cr: p.crouch ? 1 : 0, bot: p.human ? 0 : 1, cl: p.cl | 0, z: p.z === 't' ? 2 : p.z ? 1 : 0 };
+    return { id: p.id, name: p.name, p: p.pos.map((v) => +v.toFixed(2)), yaw: +p.yaw.toFixed(3), pitch: +p.pitch.toFixed(3), hp: Math.round(p.hp), ar: Math.round(p.armor), alive: p.alive, dn: p.down ? 1 : 0, sq: p.sq | 0, car: p.car | 0, w: p.w, score: p.score, kills: p.kills, deaths: p.deaths, c: p.color, tm: p.team | 0, hat: p.hat, sk: p.skin, bk: p.back, cr: p.crouch ? 1 : 0, bot: p.human ? 0 : 1, cl: p.cl | 0, z: p.z === 't' ? 2 : p.z ? 1 : 0 };
   };
 
   G.initMsg = function (p) {
@@ -174,7 +174,7 @@
       if (bot) this.removePlayer(bot.id);
     }
     if (this.players.size >= this.cap()) return null;
-    const p = { id: this.nextId++, name: String(info.name || 'Oyuncu').replace(/[<>&"'`]/g, '').trim().slice(0, 16) || 'Oyuncu', color: clamp(info.color | 0, 0, 11, 0), hat: clamp(info.hat | 0, 0, 40, 0), skin: clamp(info.skin | 0, 0, 40, 0), back: clamp(info.back | 0, 0, 30, 0), pref: this.cleanLoadout(info.loadout), team: this.modeKey === 'zom' ? (human ? 0 : 1) : this.pickTeam(info.team), up: this.cleanUp(info.up), cl: clamp(info.coll | 0, 0, COLL_N - 1, 0),
+    const p = { id: this.nextId++, name: String(info.name || 'Oyuncu').replace(/[<>&"'`]/g, '').trim().slice(0, 16) || 'Oyuncu', color: clamp(info.color | 0, 0, 11, 0), hat: clamp(info.hat | 0, 0, 60, 0), skin: clamp(info.skin | 0, 0, 60, 0), back: clamp(info.back | 0, 0, 40, 0), pref: this.cleanLoadout(info.loadout), team: this.modeKey === 'zom' ? (human ? 0 : 1) : this.pickTeam(info.team), up: this.cleanUp(info.up), cl: clamp(info.coll | 0, 0, COLL_N - 1, 0),
       pos: [0, 0, 0], yaw: 0, pitch: 0, hp: 100, armor: 0, alive: true, w: 2, owned: [0, 1, 2], gren: 2, score: 0, kills: 0, deaths: 0, nextFire: 0, nextNade: 0, lastT: 0, crouch: false, human, joined: true,
       vy: 0, strafe: 1, strafeT: 0, goal: null, goalT: 0, seen: 0, stuck: 0, lastPos: null };
     p.pos = this.spawnFor(p); p.shieldUntil = Date.now() + (human ? SPAWN_SHIELD : 0);
@@ -237,7 +237,7 @@
     const c = (v.owned || []).filter((w) => MELEE.indexOf(w) < 0 && w !== 1);
     if (!c.length) return;
     const w = c.indexOf(v.w) >= 0 ? v.w : c[c.length - 1];
-    if (this.loot.size >= (this.mode().br ? 90 : LOOT_MAX)) { const old = this.loot.keys().next().value; this.loot.delete(old); this.broadcast({ t: 'lootGone', id: old, kind: 'expire' }); }
+    if (this.loot.size >= (this.mode().br ? 160 : LOOT_MAX)) { const old = this.loot.keys().next().value; this.loot.delete(old); this.broadcast({ t: 'lootGone', id: old, kind: 'expire' }); }
     const l = { id: this.nextLoot++, w, p: [v.pos[0], v.pos[1], v.pos[2]], born: Date.now(), from: v.id, cl: v.cl | 0, n: v.name, h: v.human ? 1 : 0 };
     this.loot.set(l.id, l); this.broadcast({ t: 'loot', id: l.id, w: l.w, p: l.p, from: v.id, cl: l.cl, n: l.n, h: l.h });
   };
@@ -327,11 +327,14 @@
   };
   G.brInit = function () {
     this.brEnding = false; this.brN = 0;
+    this.cars = [];
     if (!this.mode().br) { this.storm = null; return; }
     const now = Date.now(), S = VM.SIZE, start = [S / 2, S / 2, 36];
     this.storm = { born: now, ph: 0, st: 'wait', t0: now, t1: now + BR_PH[0].wait * 1000, from: start, nxt: this.brNext(start, BR_PH[0].r), lastDmg: now, lastPub: 0 };
     this.loot.clear();
     this.brLootFill(44, 36);
+    for (let i = 0; i < 16; i++) this.brLootAt(this.spawn(), -1, 'chest');
+    this.cars = []; for (let i = 0; i < 5; i++) { const sp = this.spawn(); this.cars.push({ id: i + 1, p: [sp[0], sp[1], sp[2]], yaw: Math.random() * 6.28, drv: 0 }); }
   };
   G.brWeapon = function () {
     const r = Math.random(), tier = r < 0.58 ? 0 : r < 0.85 ? 1 : r < 0.97 ? 2 : 3, all = PRIMARY_OK.concat(HEAVY, PISTOLS.slice(1)), c = all.filter((w) => (RARITY[w] | 0) === tier);
@@ -351,6 +354,19 @@
     for (const l of [...this.loot.values()].slice(-4)) this.broadcast({ t: 'loot', id: l.id, w: l.w, p: l.p, from: 0, cl: 0, n: '', h: 0, it: l.it });
     this.broadcast({ t: 'sdrop', p: [sp[0], sp[1], sp[2]] });
   };
+  G.carFree = function (p) { const c = (this.cars || []).find((q) => q.id === p.car); if (c) c.drv = 0; p.car = 0; if (p.human) this.send(p.id, { t: 'caroff' }); };
+  G.carStep = function (p, from, dt, msg) {
+    const c = this.cars.find((q) => q.id === p.car); if (!c) { p.car = 0; return; }
+    c.p = p.pos.slice(); c.yaw = clamp(msg.cy, -1000, 1000, c.yaw);
+    const sp = dt > 0 ? Math.hypot(p.pos[0] - from[0], p.pos[2] - from[2]) / dt : 0, now = Date.now();
+    if (sp < 6) return;
+    for (const v of this.players.values()) {
+      if (v === p || !v.alive || v.car) continue; if (this.sameSq(p, v) && p !== v) continue;
+      if (Math.hypot(v.pos[0] - c.p[0], v.pos[2] - c.p[2]) > 1.9 || Math.abs(v.pos[1] - c.p[1]) > 2) continue;
+      if (now - (v._hitCar || 0) < 700) continue; v._hitCar = now;
+      this.damage(v, Math.min(90, 20 + sp * 4), p, -3, c.p, false);
+    }
+  };
   G.brCircle = function (now) {
     const s = this.storm; if (!s) return null;
     if (s.st === 'shrink') { const k = Math.min(1, Math.max(0, (now - s.t0) / (s.t1 - s.t0))); return [s.from[0] + (s.nxt[0] - s.from[0]) * k, s.from[1] + (s.nxt[1] - s.from[1]) * k, s.from[2] + (s.nxt[2] - s.from[2]) * k]; }
@@ -365,7 +381,8 @@
       if (s.ph < BR_PH.length - 1) { s.ph++; s.st = 'wait'; s.t0 = now; s.t1 = now + BR_PH[s.ph].wait * 1000; s.nxt = this.brNext(s.from, BR_PH[s.ph].r); }
       else { s.st = 'final'; s.t1 = now + 1e9; s.nxt = s.from; }
     }
-    for (const q of [...this.players.values()]) if (q.down && now - q.downAt > 40000) this.brFinal(q);
+    for (const q of [...this.players.values()]) { if (q.down && now - q.downAt > 40000) this.brFinal(q); if (q.car && !q.alive) this.carFree(q); }
+    for (const c of this.cars || []) if (c.drv && !this.players.has(c.drv)) c.drv = 0;
     const c = this.brCircle(now), dps = BR_PH[Math.min(s.ph, BR_PH.length - 1)].dps;
     if (now - s.lastDmg >= 1000) {
       s.lastDmg = now;
@@ -564,7 +581,7 @@
   };
 
   G.fire = function (p, wi, o, ds) {
-    if (!p.alive || this.roundOver) return;
+    if (!p.alive || this.roundOver || p.car) return;
     const W = WP[wi];
     if (!W || p.owned.indexOf(wi) < 0) return;
     const now = Date.now();
@@ -660,6 +677,17 @@
         break;
       }
       case 'back': p.shieldUntil = 0; break;
+      case 'chest': { // sandık aç: 3 eşya fırlar
+        if (!this.mode().br || !p.alive || p.down || !nowOk(p, 'chest', 300)) break;
+        const l = this.loot.get(msg.id | 0); if (!l || l.it !== 'chest' || Math.hypot(p.pos[0] - l.p[0], p.pos[2] - l.p[2]) > 3.4 || Math.abs(p.pos[1] - l.p[1]) > 2.5) break;
+        this.loot.delete(l.id); this.broadcast({ t: 'copen', id: l.id, p: l.p, by: p.id });
+        const its = ['band', 'med', 'med', 'vest', 'vest', 'vest2'], o3 = [[1.2, 0], [-1.2, 0], [0, 1.2]], made = [];
+        made.push(this.brLootAt([l.p[0] + o3[0][0], l.p[1], l.p[2] + o3[0][1]], this.brWeapon()));
+        made.push(this.brLootAt([l.p[0] + o3[1][0], l.p[1], l.p[2] + o3[1][1]], -1, its[Math.floor(Math.random() * its.length)]));
+        made.push(this.brLootAt([l.p[0] + o3[2][0], l.p[1], l.p[2] + o3[2][1]], -1, its[Math.floor(Math.random() * its.length)]));
+        for (const x of made) this.broadcast({ t: 'loot', id: x.id, w: x.w, p: x.p, from: 0, cl: 0, n: '', h: 0, it: x.it });
+        break;
+      }
       case 'rv': { // takım arkadaşını kaldır
         if (!this.mode().br || !p.alive) break;
         const v = this.players.get(msg.id | 0); if (!v || !v.down || !this.sameSq(p, v) || Math.hypot(p.pos[0] - v.pos[0], p.pos[2] - v.pos[2]) > 3.4) break;
@@ -678,6 +706,7 @@
         if (!p.alive || this.roundOver) break;
         const np = [clamp(msg.p && msg.p[0], -5, VM.SIZE + 5, p.pos[0]), clamp(msg.p && msg.p[1], -5, VM.H + 5, p.pos[1]), clamp(msg.p && msg.p[2], -5, VM.SIZE + 5, p.pos[2])];
         const nowT = Date.now(), dtS = Math.min(1, (nowT - p.lastT) / 1000), limit = 24 * dtS + 2;
+        const sp0 = p.pos.slice();
         if (p.lastT === 0 || Math.hypot(np[0] - p.pos[0], np[2] - p.pos[2]) <= limit) p.pos = np;
         else this.send(id, { t: 'correct', p: p.pos });
         p.lastT = nowT;
@@ -685,7 +714,16 @@
         p.pitch = clamp(msg.pitch, -1.6, 1.6, p.pitch);
         const w = msg.w | 0; if (p.owned.indexOf(w) >= 0) p.w = w;
         p.crouch = !!msg.c;
+        if (p.car) this.carStep(p, sp0, dtS, msg);
         this.collect(p);
+        break;
+      }
+      case 'car': {
+        if (!this.mode().br || !p.alive || p.down || !this.cars || !nowOk(p, 'car', 400)) break;
+        if (msg.a === 'in' && !p.car) {
+          const c = this.cars.find((q) => q.id === (msg.id | 0)); if (!c || c.drv || Math.hypot(p.pos[0] - c.p[0], p.pos[2] - c.p[2]) > 3.6 || Math.abs(p.pos[1] - c.p[1]) > 2.5) break;
+          c.drv = p.id; p.car = c.id; this.send(p.id, { t: 'caron', id: c.id });
+        } else if (msg.a === 'out' && p.car) { this.carFree(p); }
         break;
       }
       case 'ping': p.rtt = clamp(msg.rtt, 0, 400, 0); this.send(id, { t: 'pong', ts: msg.ts }); break;
@@ -722,6 +760,7 @@
     }
     for (const [id, l] of this.loot) {
       if (Math.hypot(p.pos[0] - l.p[0], p.pos[2] - l.p[2]) > 1.3 || Math.abs(p.pos[1] - l.p[1]) > 1.8) continue;
+      if (l.it === 'chest') continue;
       if (l.it) {
         const I = BR_ITEMS[l.it]; if ((I.hp && p.hp >= 100) || (I.ar && p.armor >= 100)) continue;
         if (I.hp) p.hp = Math.min(100, p.hp + I.hp); if (I.ar) p.armor = Math.min(100, p.armor + I.ar);
@@ -819,7 +858,7 @@
       if (this.mode().br && this.storm) {
         const cc = this.brCircle(Date.now()), nx2 = this.storm.st === 'wait' ? this.storm.nxt : cc;
         if (Math.hypot(b.pos[0] - cc[0], b.pos[2] - cc[1]) > cc[2] - 2 || Math.hypot(b.pos[0] - nx2[0], b.pos[2] - nx2[1]) > nx2[2] + 6 && this.storm.t1 - Date.now() < 12000) { gx = nx2[0]; gz = nx2[1]; speed = 5.4; }
-        else { let bl = null, bd2 = 28; for (const l of this.loot.values()) { if (l.it ? !((BR_ITEMS[l.it].hp && b.hp < 80) || (BR_ITEMS[l.it].ar && b.armor < 50)) : b.owned.indexOf(l.w) >= 0) continue; const d = Math.hypot(l.p[0] - b.pos[0], l.p[2] - b.pos[2]); if (d < bd2) { bd2 = d; bl = l; } } if (bl) { gx = bl.p[0]; gz = bl.p[2]; speed = 5.2; } }
+        else { let bl = null, bd2 = 28; for (const l of this.loot.values()) { if (l.it === 'chest') continue; if (l.it ? !((BR_ITEMS[l.it].hp && b.hp < 80) || (BR_ITEMS[l.it].ar && b.armor < 50)) : b.owned.indexOf(l.w) >= 0) continue; const d = Math.hypot(l.p[0] - b.pos[0], l.p[2] - b.pos[2]); if (d < bd2) { bd2 = d; bl = l; } } if (bl) { gx = bl.p[0]; gz = bl.p[2]; speed = 5.2; } }
       }
       let dyaw = Math.atan2(-(gx - b.pos[0]), -(gz - b.pos[2])) - b.yaw; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
       b.yaw += dyaw * Math.min(1, dt * 5); b.pitch *= 0.9;
@@ -907,6 +946,7 @@
       t: 'snap', fl: this.flagsPub(), zw: this.zwPub(),
       ps: [...this.players.values()].map((p) => this.pub(p)),
       pr: this.projs.map((p) => [p.id, p.k === 'rocket' ? 0 : p.k === 'gl' ? 2 : 1, +p.pos[0].toFixed(2), +p.pos[1].toFixed(2), +p.pos[2].toFixed(2)]),
+      cr: this.cars && this.cars.length ? this.cars.map((c) => [c.id, +c.p[0].toFixed(2), +c.p[1].toFixed(2), +c.p[2].toFixed(2), +c.yaw.toFixed(2), c.drv]) : undefined,
       ck: this.chickens.map((k) => [k.id, +k.pos[0].toFixed(2), +k.pos[1].toFixed(2), +k.pos[2].toFixed(2), +k.yaw.toFixed(2), k.alive ? 1 : 0]),
     });
   };

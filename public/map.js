@@ -40,7 +40,7 @@
   ];
   // tuş grupları: 1-7 ile gruptaki sahip olunan silahlar arasında dolaşılır
   const SLOTS = [[0, 15, 16, 17, 28, 29, 30, 31], [1, 8, 18, 19], [2, 9, 20, 27, 24], [3, 10, 21, 22], [4, 11, 25], [5, 12, 6, 23, 26], [7, 13, 14]];
-  const THEMES = [{ name: 'Yeşil Vadi' }, { name: 'Çatılar' }, { name: 'Labirent' }, { name: 'Çöl Kasabası' }];
+  const THEMES = [{ name: 'Yeşil Vadi' }, { name: 'Çatılar' }, { name: 'Labirent' }, { name: 'Çöl Kasabası' }, { name: 'Kar Köyü' }, { name: 'Gece Şehri' }];
 
   function mulberry32(a) {
     return function () {
@@ -116,7 +116,7 @@
       for (let x = c - 2; x <= c + 2; x++) for (let z = c - 2; z <= c + 2; z++) column(x, z, base + 1, base + 5, 3);
       for (let s = 1; s <= 5; s++) for (let x = c - 2; x <= c + 2; x++) column(x, c + 2 + s, base + 1, base + 6 - s, 3);
       for (let x = c - 2; x <= c + 2; x++) for (let z = c - 2; z <= c + 2; z++) if (Math.max(Math.abs(x - c), Math.abs(z - c)) === 2) set(x, base + 6, z, 3);
-    } else if (theme === 1) {
+    } else if (theme === 1 || theme === 5) {
       // ---- Çatılar: sokaklarla ayrılmış basamaklı binalar ----
       for (let x = 0; x < SIZE; x++) for (let z = 0; z < SIZE; z++) set(x, 0, z, 7);
       for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
@@ -245,6 +245,7 @@
         if (!free(x - 1, z - 1, 3, 3)) continue;
         const base = topY(x, z), th = rint(3, 4); column(x, z, base + 1, base + th, 4);
         for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) set(x + dx, base + th, z + dz, 6); set(x, base + th + 1, z, 6);
+        if (theme === 4) { column(x, z, base + 1, base + th + 2, 4); for (let k = 1; k <= 3; k++) for (let a = -k; a <= k; a++) for (let b = -k; b <= k; b++) if (Math.abs(a) + Math.abs(b) <= k + 1 && get(x + a, base + th + 4 - k, z + b) === 0) set(x + a, base + th + 4 - k, z + b, 6); }
       }
       for (let n = 0; n < 16; n++) {
         const x0 = rint(3, SIZE - 5), z0 = rint(3, SIZE - 5), h = rint(1, 2), id = rnd() < 0.5 ? 3 : 9;

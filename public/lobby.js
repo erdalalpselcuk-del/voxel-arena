@@ -77,7 +77,7 @@
     brs: ['Battle Royale 4 kişilik takımla: hava desteği, zırh, kaldırma ve işaret.', ['SQUAD', 'FIRTINA', 'KALDIR']],
     rnd: ['Her maçta sürpriz bir mod seçilir.', ['SÜRPRİZ']],
   };
-  const MAP_INFO = ['Tepeler, ağaçlar, ortada harabe kule', 'Basamaklı binalar ve sokaklar', 'Dar koridorlar, ortada arena'];
+  const MAP_INFO = ['Tepeler, ağaçlar, ortada harabe kule', 'Basamaklı binalar ve sokaklar', 'Dar koridorlar, ortada arena', 'Kerpiç evler, minareler, palmiyeler', 'Karlı çam ormanı ve köy evleri', 'Gece çatıları, neon karanlık sokaklar'];
   function drawModeIcon(cv, id) {
     const c = cv.getContext('2d'); c.clearRect(0, 0, 16, 16);
     const R = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
