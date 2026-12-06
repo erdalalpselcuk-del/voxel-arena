@@ -152,3 +152,7 @@ Sürekli açık kalma için bkz. **DEPLOY.md** (Fly.io, VPS + systemd + Caddy, R
 - **Yere düşme + kaldırma**: takımlı modda ölünce önce yere düşersin (40 sn); takım arkadaşı **F** (mobilde KALDIR) basılı tutarak kaldırır.
 - **İşaret (ping)**: **Z** (mobilde İŞARET) baktığın noktayı takıma gösterir.
 - **İzleme**: elendikten sonra takım arkadaşını (yoksa herhangi birini) üçüncü şahıs izlersin; tık/Tab/dokun ile sonraki.
+
+## Düzeltme + yeni mağaza ürünleri
+- Mod seçici ekranı çöküyordu (Rekabetçi/Büyük/BR modlarının açıklaması eksikti) → düzeltildi; Duo/Squad seçilebilir.
+- 5 yeni karakter skini (Gece Avcısı, Lav Golemi, Kraliyet Muhafızı, Siber Korsan, Ejder Şövalyesi) ve 5 yeni silah boyası (Sakura, Radyoaktif, Gece Yarısı, Bakır, Prizma).

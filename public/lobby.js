@@ -70,6 +70,11 @@
     tdm: ['Mavi ve Kırmızı takım. Dost ateşi yok, 30 takım öldürmesi.', ['TAKIM', '30 ÖLDÜRME']],
     ctf: ['Düşman bayrağını kapıp kendi üssüne getir. İlk 3 sayı kazanır.', ['TAKIM', '3 BAYRAK']],
     zom: ['Takım olarak 6 dalga zombiye karşı hayatta kal.', ['CO-OP', '6 DALGA']],
+    comp: ['Dereceli 5v5: takım halinde, ölünce tur boyunca beklersin. Hazırım ile başlar.', ['TAKIM', '5v5', 'DERECELİ']],
+    big: ['32 kişilik büyük savaş, kalabalık harita.', ['TAKIM', '32 KİŞİ']],
+    br: ['Silahsız düş, silah ve zırh topla, küçülen fırtınada son hayatta kalan ol.', ['TEK', 'FIRTINA', 'PARAŞÜT']],
+    brd: ['Battle Royale 2 kişilik takımla: yere düşen arkadaşını kaldır, işaret (Z) koy.', ['DUO', 'FIRTINA', 'KALDIR']],
+    brs: ['Battle Royale 4 kişilik takımla: hava desteği, zırh, kaldırma ve işaret.', ['SQUAD', 'FIRTINA', 'KALDIR']],
     rnd: ['Her maçta sürpriz bir mod seçilir.', ['SÜRPRİZ']],
   };
   const MAP_INFO = ['Tepeler, ağaçlar, ortada harabe kule', 'Basamaklı binalar ve sokaklar', 'Dar koridorlar, ortada arena'];
@@ -120,7 +125,7 @@
   }
   function renderPicker() {
     const d = D(), mapOn = LOCAL && !d.online;
-    $('pkModes').innerHTML = MODES.map(([id, nm]) => `<button class="pk-mode ${d.mode === id ? 'sel' : ''}" data-pmode="${id}"><canvas width="16" height="16" data-ic="${id}"></canvas><div><b>${esc(nm)}</b><span>${esc(MODE_INFO[id][0])}</span><div class="pk-tags">${MODE_INFO[id][1].map((t) => `<em>${t}</em>`).join('')}</div></div></button>`).join('');
+    $('pkModes').innerHTML = MODES.map(([id, nm]) => `<button class="pk-mode ${d.mode === id ? 'sel' : ''}" data-pmode="${id}"><canvas width="16" height="16" data-ic="${id}"></canvas><div><b>${esc(nm)}</b><span>${esc((MODE_INFO[id] || ['',[]])[0])}</span><div class="pk-tags">${(MODE_INFO[id] || ['',[]])[1].map((t) => `<em>${t}</em>`).join('')}</div></div></button>`).join('');
     $('pkModes').querySelectorAll('canvas[data-ic]').forEach((cv) => drawModeIcon(cv, cv.dataset.ic));
     $('pkMaps').className = 'pk-maps' + (mapOn ? '' : ' off');
     $('pkMaps').innerHTML = MAPS.map(([id, nm]) => `<button class="pk-map ${d.map === id ? 'sel' : ''}" data-pmap="${id}"><img alt="" src="${mapThumb(id)}"><b>${esc(nm)}</b><small>${id < 0 ? 'Her maçta farklı bir harita' : esc(MAP_INFO[id] || '')}</small></button>`).join('');

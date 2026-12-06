@@ -40,6 +40,11 @@
     { name: 'Elmas Kral', head: 0xd9a066, eye: 0x111111, pattern: 'suit', s: { b: 0x9be8ff, t: 0xffffff, m: 'crown', glow: 1, fx: 'ice' } },
     { name: 'Karanlık Şövalye', head: 0xd9a066, eye: 0x111111, pattern: 'suit', s: { b: 0x0d0d14, t: 0x8e44ad, m: 'knight', glow: 1, fx: 'plasma' } },
     { name: 'İnferno Ninja', head: 0xd9a066, eye: 0xff3b00, pattern: 'suit', s: { b: 0x15151c, t: 0xff3b00, m: 'ninja', glow: 1, fx: 'flame' } },
+    { name: 'Gece Avcısı', head: 0xd9a066, eye: 0x7df9ff, pattern: 'suit', s: { b: 0x0b1020, t: 0x35e0ff, m: 'ninja', glow: 1, fx: 'ice' } },
+    { name: 'Lav Golemi', head: 0x6b2a12, eye: 0xffd23f, pattern: 'suit', s: { b: 0x2b0f08, t: 0xff7a00, m: 'robot', glow: 1, fx: 'flame' } },
+    { name: 'Kraliyet Muhafızı', head: 0xd9a066, eye: 0x111111, pattern: 'suit', s: { b: 0x7a0c1f, t: 0xffd23f, m: 'knight' } },
+    { name: 'Siber Korsan', head: 0xd9a066, eye: 0x111111, pattern: 'suit', s: { b: 0x1a1030, t: 0xff2bd6, m: 'pirate', glow: 1, fx: 'plasma' } },
+    { name: 'Ejder Şövalyesi', head: 0xd9a066, eye: 0xffd23f, pattern: 'suit', s: { b: 0x0f3b2a, t: 0x7dffb0, m: 'knight', glow: 1, fx: 'dragon' } },
   ];
   const HATS = ['Şapkasız', 'Kep', 'Taç', 'Miğfer', 'Anten', 'Boynuz', 'Kovboy', 'Silindir', 'Halka', 'Korsan', 'Cadı', 'Aşçı', 'Noel', 'Mohawk', 'Baret', 'Şövalye Miğferi', 'Alev', 'Kral Tacı', 'Ördek', 'Kulaklık', 'Siber Vizör', 'Mantar', 'Elmas Taç', 'Basket Bandı'];
   const BACKS = ['Yok', 'Sırt Çantası', 'Pelerin', 'Kanatlar', 'Jetpack', 'Kılıç', 'Ok Kılıfı', 'Kalkan', 'Şeytan Kanatları', 'Dalgıç Tüpü', 'Gitar', 'Gökkuşağı Pelerin', 'Roket Çantası', 'Altın Kanatlar', 'Basket Topu'];
@@ -49,6 +54,7 @@
     { name: 'Pembe', color: 0xec407a }, { name: 'Turkuaz', color: 0x1abc9c }, { name: 'Mat Siyah', color: 0x26262b }, { name: 'Gümüş', color: 0xc5ccd4 },
     { name: 'Lav', color: 0xff6a00 }, { name: 'Zehir', color: 0x8bd400 }, { name: 'Buz', color: 0xbdefff }, { name: 'Kan', color: 0x8b0000 },
     { name: 'Okyanus', color: 0x0a5fb4 }, { name: 'Elmas', color: 0x7df9ff }, { name: 'Galaksi', color: 0x4b2a8a },
+    { name: 'Sakura', color: 0xffb7d5 }, { name: 'Radyoaktif', color: 0xb6ff00 }, { name: 'Gece Yarısı', color: 0x10163a }, { name: 'Bakır', color: 0xb87333 }, { name: 'Prizma', color: 0xe040fb },
   ];
   const WEAPON_NAMES = { 0: 'Levye', 1: 'Glock', 2: 'AK-47', 3: 'MP5', 4: 'Çift Namlu', 5: 'AWP', 6: 'Arbalet', 7: 'RPG', 8: 'Magnum', 9: 'M4A1', 10: 'P90', 11: 'Pompalı', 12: 'Barrett', 13: 'Bomba Atar', 14: 'Minigun', 15: 'Bıçak', 16: 'Balta', 17: 'Katana', 18: 'Lazer Tabanca', 19: 'Desert Eagle', 20: 'SCAR-H', 21: 'Vektör', 22: 'Thompson', 23: 'Dragunov', 24: 'Plazma Tüfeği', 25: 'AA-12', 26: 'Yay', 27: 'Altın AK', 28: 'Karambit', 29: 'Kelebek Bıçağı', 30: 'Pala', 31: 'Plazma Kılıcı' };
 
@@ -56,7 +62,7 @@
   const spec = (list, prices) => list.map((o, i) => Object.assign({ id: i }, o, prices[i] || px(0)));
   const CATALOG = {
     color: COLORS.map((c, i) => Object.assign({ id: i, name: COLOR_NAMES[i], hex: c }, i < 6 ? px(0) : px(100 + (i - 6) * 30))),
-    skin: spec(SKINS.map((x) => ({ name: x.name })), [px(0), px(400), px(600), px(500), gem(25), gem(60), px(700), px(650), gem(40), px(800), px(750), px(600), pass(3), pass(2), px(900), pass(3), pass(3), pass(3), gem(120), px(1200), px(1500), gem(150), gem(90), gem(110), gem(100), px(1800), px(1400), gem(160), pass(3), pass(3), pass(2), pass(2), pass(3), pass(3), gem(220), pass(2), gem(170)]),
+    skin: spec(SKINS.map((x) => ({ name: x.name })), [px(0), px(400), px(600), px(500), gem(25), gem(60), px(700), px(650), gem(40), px(800), px(750), px(600), pass(3), pass(2), px(900), pass(3), pass(3), pass(3), gem(120), px(1200), px(1500), gem(150), gem(90), gem(110), gem(100), px(1800), px(1400), gem(160), pass(3), pass(3), pass(2), pass(2), pass(3), pass(3), gem(220), pass(2), gem(170), gem(130), gem(200), px(1700), gem(140), gem(260)]),
     hat: spec(HATS.map((n) => ({ name: n })), [px(0), px(150), gem(20), px(250), px(100), px(300), px(350), px(400), gem(15), px(300), px(350), px(200), px(250), px(300), px(200), px(500), pass(3), pass(3), px(400), px(350), pass(2), px(450), pass(3), px(900)]),
     back: spec(BACKS.map((n) => ({ name: n })), [px(0), px(200), px(350), gem(30), px(500), px(250), px(300), px(350), pass(2), px(400), px(450), pass(3), pass(2), pass(3), px(1000)]),
     gskin: GSKINS.map((x, i) => Object.assign({ id: i, name: x.name, hex: x.color }, [px(0), px(300), px(300), px(400), gem(40), px(300), px(300), px(300), px(350), px(350), pass(2), px(400), gem(35), px(400), px(400), pass(3), pass(3)][i])),
