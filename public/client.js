@@ -203,6 +203,29 @@ function jerseyName(txt, col) {
   return (jerseyTex[k] = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true }));
 }
 function flickAvatar(a, t) { if (!a.fl) return; for (const f of a.fl) { const k = 0.8 + 0.26 * Math.sin(t * 13 + f.ph) + 0.12 * Math.sin(t * 29 + f.ph * 1.7); f.m.scale.y = f.h0 * k; f.m.position.y = f.y0 + f.h0 * (k - 1) / 2; } }
+function chuteMesh(col) {
+  const g = new THREE.Group(), cols = [col || 0xff6a1a, 0xffffff];
+  for (let i = -2; i <= 2; i++) for (let j = -1; j <= 1; j++) { const y = 0.45 - (Math.abs(i) * 0.12 + Math.abs(j) * 0.05); g.add(box(0.5, 0.1, 0.5, cols[(i + j + 4) % 2], i * 0.5, y, j * 0.5)); }
+  for (const [x, z] of [[-1, -0.5], [1, -0.5], [-1, 0.5], [1, 0.5]]) { const l = box(0.02, 1.7, 0.02, 0xeeeeee, x * 0.45, -0.45, z * 0.3); l.rotation.z = -x * 0.22; l.rotation.x = z * 0.18; g.add(l); }
+  return g;
+}
+function animAvatar(a, dt, t, p) {
+  const mv = a.moved, vy = a.vy;
+  a.hurt = Math.max(0, (a.hurt || 0) - dt * 3.2); a.land = Math.max(0, (a.land || 0) - dt * 4.5);
+  let bodyX = 0, bodyY = 0, sy = 1, lA = null, lB = null, armY = 1.15, roll = 0;
+  if (a.dn) { bodyX = -1.35; bodyY = 0.28; lA = 0.15; lB = -0.1; }
+  else if (a.ch) { lA = 0.25 + Math.sin(t * 2.1 + a.ph) * 0.12; lB = -0.1 + Math.sin(t * 2.3 + a.ph) * 0.1; armY = 1.78; roll = Math.sin(t * 1.4 + a.ph) * 0.1; bodyX = -0.05; }
+  else if (a.air) { if (vy > 0.8) { lA = -0.75; lB = 0.35; bodyX = -0.08; armY = 1.5; } else { lA = 0.55; lB = -0.25; bodyX = 0.06; armY = 1.45; } }
+  else if (a.cr) { sy = 0.78; bodyX = 0.2; const s = Math.sin(a.walk) * Math.min(0.5, mv * 0.3); lA = -0.55 + s; lB = 0.55 - s; }
+  if (a.land > 0) { sy *= 1 - a.land * 0.16; bodyX += a.land * 0.12; }
+  bodyX += a.hurt * -0.42; roll += a.hurt * Math.sin(t * 40) * 0.1;
+  const k = Math.min(1, dt * 14);
+  a.body.rotation.x += (bodyX - a.body.rotation.x) * k; a.body.rotation.z += (roll - a.body.rotation.z) * k; a.body.position.y += (bodyY - a.body.position.y) * k; a.body.scale.y += (sy - a.body.scale.y) * k;
+  if (lA != null) { a.l1.rotation.x += (lA - a.l1.rotation.x) * k; a.l2.rotation.x += (lB - a.l2.rotation.x) * k; }
+  if (a.arm) a.arm.position.y += (armY - a.arm.position.y) * k;
+  if (a.ch) { if (!a.chute) { a.chute = chuteMesh(); a.chute.scale.setScalar(0.1); a.group.add(a.chute); a.chT = 0; } a.chT += dt; const q = Math.min(1, a.chT / 0.45), e = 1 - Math.pow(1 - q, 3); a.chute.scale.setScalar(0.1 + 0.9 * e); a.chute.position.y = 2.7 + (1 - e) * -0.8; a.chute.rotation.z = roll * 0.6; }
+  else if (a.chute) { a.chT -= dt * 2.5; const q = Math.max(0, a.chT / 0.45); a.chute.scale.setScalar(Math.max(0.05, q)); if (a.chT <= 0) { a.group.remove(a.chute); a.chute = null; } }
+}
 function makeAvatar(p) {
   const group = new THREE.Group(), body = new THREE.Group(); group.add(body);
   const sk = SKINS[p.sk | 0] || SKINS[0], gold = sk.pattern === 'gold';
@@ -291,7 +314,7 @@ function makeAvatar(p) {
   if (p.z) { body.scale.setScalar(p.z === 2 ? 1.35 : 1); }
   const label = makeLabel(p.name || '', p.z ? '#9be36a' : teamOn ? ((p.tm | 0) === myTeam() ? '#7fc0ff' : '#ff8a7e') : null); group.add(label);
   scene.add(group);
-  const a = { group, body, head, l1, l2, gun, fl: flames.length ? flames : null, gunIdx: -1, target: new THREE.Vector3(...(p.p || [0, 0, 0])), yaw: p.yaw || 0, label, walk: 0, moved: 0, last: new THREE.Vector3(...(p.p || [0, 0, 0])) };
+  const a = { group, body, head, l1, l2, gun, arm, ph: Math.random() * 6, vy: 0, air: false, hp: p.hp, fl: flames.length ? flames : null, gunIdx: -1, target: new THREE.Vector3(...(p.p || [0, 0, 0])), yaw: p.yaw || 0, label, walk: 0, moved: 0, lastY: (p.p || [0, 0, 0])[1], pvy: 0, last: new THREE.Vector3(...(p.p || [0, 0, 0])) };
   group.position.copy(a.target);
   return a;
 }
@@ -521,7 +544,7 @@ function carMesh() {
   for (const s of [-1, 1]) { add(0.22, 0.12, 0.06, 0xfff3a0, s * 0.5, 0.62, -1.52); add(0.2, 0.1, 0.06, 0xff2222, s * 0.55, 0.62, 1.51); for (const z of [-0.95, 0.95]) add(0.26, 0.56, 0.56, 0x15151a, s * 0.78, 0.28, z); }
   return g;
 }
-const DOWNM = new Map(), SDROPS = [], MARKS = []; let chHold = 0, RVP = null, specId = 0, rvEl = null, specEl = null;
+const DOWNM = new Map(), SDROPS = [], MARKS = []; let MYCH = null, chHold = 0, RVP = null, specId = 0, rvEl = null, specEl = null;
 let ZONE = null, BRP = 0, zoneWall = null, zoneRing = null, zoneCur = null, brWarn = null;
 function zoneHide() { if (zoneWall) zoneWall.visible = false; if (zoneRing) zoneRing.visible = false; if (brWarn) brWarn.style.display = 'none'; zoneCur = null; }
 function clearBR() { for (const g of CARM.values()) scene.remove(g); CARM.clear(); CARL = []; me.car = null; for (const g of DOWNM.values()) scene.remove(g); DOWNM.clear(); for (const o of SDROPS) scene.remove(o.m); SDROPS.length = 0; for (const o of MARKS) scene.remove(o.m); MARKS.length = 0; specId = 0; if (specEl) specEl.style.display = 'none'; if (rvEl) rvEl.style.display = 'none'; me.down = false; }
@@ -731,7 +754,7 @@ function onMsg(m) {
     case 'shot': onShot(m); break;
     case 'fire': lastShot.set(m.id, performance.now()); if (m.id !== myId) { const a = avatars.get(m.id); const d = a ? a.group.position.distanceTo(camera.position) : 99; sfx.shot(m.w, Math.max(0, 1 - d / 55) * 0.8); } break;
     case 'hit': if (TOUCH && navigator.vibrate) navigator.vibrate(m.kill ? [30, 40, 60] : 18); hitMark(m.head, m.kill); if (m.head) { PR.track('heads', 1); MS.heads++; } break;
-    case 'dmg': { if (TOUCH && navigator.vibrate) navigator.vibrate(40);
+    case 'dmg': { me.hurtT = 1; me.hurtS = Math.random() < 0.5 ? -1 : 1; shake = Math.max(shake, 0.55); if (TOUCH && navigator.vibrate) navigator.vibrate(40);
       sfx.hurt(); const v = $('vig'); v.style.boxShadow = 'inset 0 0 170px 40px rgba(220,0,0,.7)'; setTimeout(() => (v.style.boxShadow = 'inset 0 0 170px 30px rgba(220,0,0,0)'), 160);
       if (m.from) { const dx = m.from[0] - me.pos.x, dz = m.from[2] - me.pos.z; const fw = [-Math.sin(me.yaw), -Math.cos(me.yaw)], rt = [Math.cos(me.yaw), -Math.sin(me.yaw)]; const ang = Math.atan2(dx * rt[0] + dz * rt[1], dx * fw[0] + dz * fw[1]); const w = $('dirwrap'); w.style.transform = `rotate(${ang}rad)`; w.style.transition = 'none'; w.style.opacity = '1'; void w.offsetWidth; w.style.transition = 'opacity .8s'; w.style.opacity = '0'; }
       break;
@@ -836,7 +859,7 @@ function onSnap(m) {
       if (me.alive && !p.alive) { me.alive = false; me.vel.set(0, 0, 0); setZoom(false); const k = killerInfo; if (BRM()) showMsg(`ELENDİN &middot; #${BRP || '?'}<small>${k && !k.self ? esc(k.name) + ' seni vurdu' : 'Fırtına seni yakaladı'} &middot; tur bitince yeni maç başlar</small>`, 0); else showMsg(k && !k.self ? `${esc(k.name)} seni vurdu<small>${esc(weaponName(k.w))} &middot; ${MODE === 'zom' ? 'sonraki dalgada canlanacaksın' : '3 sn içinde yeniden doğacaksın'}</small>` : `Öldün<small>${MODE === 'zom' ? 'sonraki dalgada canlanacaksın' : '3 sn içinde yeniden doğacaksın'}</small>`, 0); }
       me.hp = p.hp; me.armor = p.ar;
     } else {
-      const a = ensureAvatar(p); a.target.set(...p.p); a.yaw = p.yaw; a.head.rotation.x = -p.pitch * 0.8; a.group.visible = p.alive; a.body.scale.y = p.cr ? 0.78 : 1;
+      const a = ensureAvatar(p); a.target.set(...p.p); a.yaw = p.yaw; a.head.rotation.x = -p.pitch * 0.8; a.group.visible = p.alive; a.cr = !!p.cr; a.dn = !!p.dn; a.ch = !!p.ch; if (a.hp != null && p.hp < a.hp - 0.5 && p.alive) { a.hurt = 1; burst(new THREE.Vector3(p.p[0], p.p[1] + 1.2, p.p[2]), 0xe02020, 5, 2.2, 0.09, 0.5, 4); } a.hp = p.hp;
       if (a.gunIdx !== p.w || a.gunCl !== (p.cl | 0)) { a.gun.clear(); a.gun.add(makeGun(p.w, null, p.cl)); a.gunIdx = p.w; a.gunCl = p.cl | 0; }
     }
   }
@@ -1041,7 +1064,7 @@ function physics(dt) {
     const dx = -Math.sin(me.yaw) * f + Math.cos(me.yaw) * r, dz = -Math.cos(me.yaw) * f - Math.sin(me.yaw) * r;
     const l = Math.hypot(dx, dz), mag = Math.min(1, l);
     if (l > 0) { sprint = !!(keys.ShiftLeft || keys.ShiftRight || tj.sprint) && !me.zoom && !me.crouch; speed = me.crouch ? 2.6 : sprint ? 7.4 : 5.2; if (me.zoom) speed *= 0.65; if (WP[me.w].spin) speed *= 0.75; ix = (dx / l) * speed * mag; iz = (dz / l) * speed * mag; }
-    if (keys.Space && me.onGround && !me.crouch) { me.vel.y = 8.2; me.onGround = false; }
+    if (keys.Space && me.onGround && !me.crouch) { me.vel.y = 8.2; me.onGround = false; me.jumpK = 1; }
   }
   me.sprinting = sprint && me.onGround;
   if (me.dashT > 0) { me.dashT -= dt; ix = me.dashDir.x * 17; iz = me.dashDir.z * 17; }
@@ -1056,7 +1079,7 @@ function physics(dt) {
   if (!M.solidBox(me.pos.x, me.pos.y, me.pos.z + mvz, RAD, h)) me.pos.z += mvz; else me.kb.z = 0;
   const ny = me.pos.y + me.vel.y * dt;
   if (!M.solidBox(me.pos.x, ny, me.pos.z, RAD, h)) { me.pos.y = ny; me.onGround = false; }
-  else { if (me.vel.y < 0) { me.pos.y = Math.floor(ny) + 1; me.onGround = true; } me.vel.y = 0; }
+  else { if (me.vel.y < 0) { if (!me.onGround && me.vel.y < -5.5) { me.dip = Math.min(0.42, -me.vel.y * 0.024); me.landK = 1; shake = Math.max(shake, Math.min(0.5, -me.vel.y * 0.02)); } me.pos.y = Math.floor(ny) + 1; me.onGround = true; } me.vel.y = 0; }
   if (me.pos.y < -20) me.pos.y = 8;
 }
 
@@ -1114,18 +1137,22 @@ function frame(now) {
   const hv = Math.hypot(me.vel.x, me.vel.z);
   me.bob += dt * hv * 1.9; me.recoil = Math.max(0, me.recoil - dt * 9);
   const bobY = alive && me.onGround ? Math.sin(me.bob * 2) * 0.012 * Math.min(1, hv / 5) : 0;
-  shake = Math.max(0, shake - dt * 2.2);
+  shake = Math.max(0, shake - dt * 2.2); me.dip = Math.max(0, (me.dip || 0) - dt * 2.4); me.jumpK = Math.max(0, (me.jumpK || 0) - dt * 3.5); me.hurtT = Math.max(0, (me.hurtT || 0) - dt * 3);
+  { const rin = Math.max(-1, Math.min(1, (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + tj.x)); me.rollS = (me.rollS || 0) + ((-rin * 0.022 * (me.onGround ? 1 : 0.4) - (me.rollS || 0)) * Math.min(1, dt * 8)); }
+  if (me.drop && alive) { me.chK = Math.min(1, (me.chK || 0) + dt / 0.5); if (!MYCH) { MYCH = chuteMesh(); scene.add(MYCH); } MYCH.visible = true; const e = 1 - Math.pow(1 - me.chK, 3); MYCH.scale.setScalar(Math.max(0.05, e)); MYCH.position.set(me.pos.x, me.pos.y + me.eye + 1.5 + e * 0.9, me.pos.z); MYCH.rotation.set(0, me.yaw, Math.sin(now / 700) * 0.08); } else { me.chK = 0; if (MYCH) MYCH.visible = false; }
   if (me.car) { const h = me.car.h; camera.position.set(me.pos.x + Math.sin(h) * 6.8, me.pos.y + 3.4, me.pos.z + Math.cos(h) * 6.8); camera.rotation.set(-0.26, h, 0); renderer.render(scene, camera); return; }
   if (specId && players.get(specId)) { const sp = players.get(specId), sa = avatars.get(specId), pp = sa ? sa.group.position : null, bx = pp ? pp.x : sp.p[0], by = pp ? pp.y : sp.p[1], bz = pp ? pp.z : sp.p[2]; camera.position.set(bx + Math.sin(sp.yaw) * 3.2, by + 2.1, bz + Math.cos(sp.yaw) * 3.2); camera.rotation.set(-0.18, sp.yaw, 0); renderer.render(scene, camera); return; }
-  camera.position.set(me.pos.x + (Math.random() - 0.5) * shake * 0.25, me.pos.y + (alive ? me.eye : 0.35) + bobY + (Math.random() - 0.5) * shake * 0.25, me.pos.z + (Math.random() - 0.5) * shake * 0.25);
-  camera.rotation.set(me.pitch + me.recoil * 0.012, me.yaw, alive ? 0 : 0.7);
+  camera.position.set(me.pos.x + (Math.random() - 0.5) * shake * 0.25, me.pos.y + (alive ? me.eye : 0.35) - me.dip + bobY + (Math.random() - 0.5) * shake * 0.25, me.pos.z + (Math.random() - 0.5) * shake * 0.25);
+  camera.rotation.set(me.pitch + me.recoil * 0.012 + me.jumpK * 0.025 - (me.dip || 0) * 0.12 + me.hurtT * 0.05, me.yaw, alive ? me.rollS + (me.hurtT || 0) * (me.hurtS || 1) * 0.07 + (me.drop ? Math.sin(now / 900) * 0.05 : 0) : 0.7);
   animateViewmodel(dt, now, hv, alive);
 
   for (const a of avatars.values()) {
     a.group.position.lerp(a.target, Math.min(1, dt * 14));
     let dy = a.yaw - a.group.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); a.group.rotation.y += dy * Math.min(1, dt * 12);
     const mv = a.group.position.distanceTo(a.last); a.last.copy(a.group.position); a.moved = a.moved * 0.8 + mv * 4;
+    { const vy = (a.group.position.y - a.lastY) / Math.max(dt, 0.001); a.lastY = a.group.position.y; a.vy = a.vy * 0.6 + vy * 0.4; const air = Math.abs(a.vy) > 1.6 && !a.ch; if (a.air && !air) a.land = Math.min(1, 0.4 + Math.max(0, -a.pvy) * 0.05); if (air) a.pvy = a.vy; a.air = air; }
     a.walk += mv * 5; const sw = Math.sin(a.walk) * Math.min(0.9, a.moved * 0.4); a.l1.rotation.x = sw; a.l2.rotation.x = -sw;
+    animAvatar(a, dt, t, null);
     if (a.group.position.distanceTo(camera.position) < 40) { if (a.gunCl && a.gun.children[0]) VW.flicker(a.gun.children[0], t); flickAvatar(a, t); }
   }
   for (const m of projMeshes.values()) {

@@ -155,7 +155,7 @@
   };
 
   G.pub = function (p) {
-    return { id: p.id, name: p.name, p: p.pos.map((v) => +v.toFixed(2)), yaw: +p.yaw.toFixed(3), pitch: +p.pitch.toFixed(3), hp: Math.round(p.hp), ar: Math.round(p.armor), alive: p.alive, dn: p.down ? 1 : 0, sq: p.sq | 0, car: p.car | 0, w: p.w, score: p.score, kills: p.kills, deaths: p.deaths, c: p.color, tm: p.team | 0, hat: p.hat, sk: p.skin, bk: p.back, cr: p.crouch ? 1 : 0, bot: p.human ? 0 : 1, cl: p.cl | 0, z: p.z === 't' ? 2 : p.z ? 1 : 0 };
+    return { id: p.id, name: p.name, p: p.pos.map((v) => +v.toFixed(2)), yaw: +p.yaw.toFixed(3), pitch: +p.pitch.toFixed(3), hp: Math.round(p.hp), ar: Math.round(p.armor), alive: p.alive, dn: p.down ? 1 : 0, sq: p.sq | 0, car: p.car | 0, ch: p.chute ? 1 : 0, w: p.w, score: p.score, kills: p.kills, deaths: p.deaths, c: p.color, tm: p.team | 0, hat: p.hat, sk: p.skin, bk: p.back, cr: p.crouch ? 1 : 0, bot: p.human ? 0 : 1, cl: p.cl | 0, z: p.z === 't' ? 2 : p.z ? 1 : 0 };
   };
 
   G.initMsg = function (p) {
@@ -181,7 +181,7 @@
     this.loadout(p);
     if (this.mode().br && human && this.storm && !this.rdy && Date.now() - this.storm.born > 20000) { p.alive = false; p.late = true; p.place = [...this.players.values()].filter((q) => q.alive).length + 1; }
     this.players.set(p.id, p);
-    if (this.mode().br) { this.brAssign(); if (!p.late) { p.pos[1] = VM.H - 1; p.shieldUntil = Date.now() + 9000; } }
+    if (this.mode().br) { this.brAssign(); if (!p.late) { p.pos[1] = VM.H - 1; p.chute = true; p.shieldUntil = Date.now() + 9000; } }
     if (human) this.send(p.id, this.initMsg(p));
     if (p.late) setTimeout(() => this.send(p.id, { t: 'br', late: 1, place: p.place, al: this.brAlive() }), 600);
     this.broadcast({ t: 'join', player: this.pub(p) }, human ? p.id : 0);
@@ -305,7 +305,7 @@
       if (prevMode === 'zom' || this.modeKey === 'zom') { let i = 0; for (const p of this.players.values()) p.team = this.modeKey === 'zom' ? (p.human ? 0 : 1) : i++ % 2; this.balanceBots(); }
       this.roundOver = false; this.tscore = [0, 0];
       for (const p of this.players.values()) { p.score = 0; p.kills = 0; p.deaths = 0; p.pos = this.spawnFor(p); p.hp = 100; p.armor = 0; p.alive = true; p.vy = 0; p.place = 0; p.late = false; p.down = false; this.loadout(p); }
-      if (this.mode().br) { this.brAssign(); for (const p of this.players.values()) { p.pos[1] = VM.H - 1; p.shieldUntil = Date.now() + 9000; } this.brN = this.brUnits(); }
+      if (this.mode().br) { this.brAssign(); for (const p of this.players.values()) { p.pos[1] = VM.H - 1; p.chute = true; p.shieldUntil = Date.now() + 9000; } this.brN = this.brUnits(); }
       this.broadcast({ t: 'newround', seed: this.seed, theme: this.themeIdx, mode: this.modeKey, win: this.mode().win, label: this.mode().label, ts: this.tscore, fl: this.flagsPub(), zw: this.zwPub(),
         loot: [...this.loot.values()].map(lootPub), players: [...this.players.values()].map((p) => Object.assign(this.pub(p), { owned: p.owned, gren: p.gren })), pk: this.pk.map((k) => (k.on ? 1 : 0)) });
   };
@@ -373,6 +373,7 @@
     return s.from;
   };
   G.brStep = function (now) {
+    if (this.mode().br) for (const q of this.players.values()) if (q.chute && (!q.alive || this.map.solidBox(q.pos[0], q.pos[1] - 0.05, q.pos[2]))) q.chute = false;
     const s = this.storm; if (!this.mode().br || !s || this.roundOver || this.rdy) return;
     if (s.ph === 0 && s.st === 'wait') this.brN = Math.max(this.brN, this.players.size);
     if (s.st === 'wait' && now >= s.t1) { s.st = 'shrink'; s.t0 = now; s.t1 = now + BR_PH[s.ph].shrink * 1000; this.broadcast({ t: 'chat', id: 0, name: 'FIRTINA', text: 'Alan daralıyor!' }); this.brSupply(); }
@@ -870,7 +871,7 @@
     if (!map.solidBox(b.pos[0], b.pos[1], nz)) b.pos[2] = nz; else blocked = true;
     const onGround = map.solidBox(b.pos[0], b.pos[1] - 0.05, b.pos[2]);
     if (blocked && onGround) b.vy = 8.2;
-    b.vy = Math.max(-40, b.vy - 24 * dt);
+    b.vy = Math.max(-40, b.vy - 24 * dt); if (b.chute) b.vy = Math.max(b.vy, -3.6);
     const ny = b.pos[1] + b.vy * dt;
     if (!map.solidBox(b.pos[0], ny, b.pos[2])) b.pos[1] = ny; else { if (b.vy < 0) b.pos[1] = Math.floor(ny) + 1; b.vy = 0; }
     if (b.pos[1] < -20) b.pos = this.spawn();

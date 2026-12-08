@@ -162,3 +162,11 @@ Sürekli açık kalma için bkz. **DEPLOY.md** (Fly.io, VPS + systemd + Caddy, R
 - **Arabalar**: her BR maçında 5 araba. **E** (mobilde BİN/İN) ile bin/in; W/S gaz-fren, A/D direksiyon, Boşluk el freni. Çarpınca hasar verir (takım arkadaşına vermez), sürücü ateş edemez; radar'da mavi nokta.
 - **Haritalar**: Kar Köyü (çam ormanı, karlı köy) ve Gece Şehri (karanlık çatılar).
 - **Eşyalar**: şapkalar Viking, Tavşan Kulakları, Parti Şapkası, Uzay Kaskı; sırt: Paraşüt Paketi, Buz Kanatları, Tilki Kuyruğu.
+
+## Animasyonlar
+- **Eğilme**: karakter öne eğilir, dizler bükülür; kamera yumuşakça alçalır.
+- **Zıplama/iniş**: havada bacaklar/kollar pozu, yere inince çömelme (squash); kendi kameranda zıplama tekmesi ve iniş çökmesi (yüksekten düşünce daha güçlü).
+- **Hasar yeme**: vurulan karakter geri savrulur + kan parçacığı; kendi ekranında kamera sarsılır/yana yatar (kırmızı kenar + yön göstergesi zaten vardı).
+- **Paraşüt**: BR'de herkes turuncu-beyaz paraşütle iner, açılış animasyonu, salınım; kendi kameranda da paraşüt üstte görünür.
+- **Yere düşme (downed)**: karakter yatar.
+- Yatay koşuda hafif yana yatma (strafe roll).
