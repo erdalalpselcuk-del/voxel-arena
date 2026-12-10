@@ -120,12 +120,17 @@
     const d = D(), mi = MODES.find((m) => m[0] === d.mode) || MODES[0], mp = MAPS.find((m) => m[0] === d.map) || MAPS[0], mapOn = LOCAL && !d.online;
     drawModeIcon($('scModeIco'), mi[0]); $('scMode').textContent = mi[1];
     $('scMapImg').src = mapThumb(mp[0]); $('scMap').textContent = mp[1];
+    { const q = $('brq'), isBR = d.mode === 'br' || d.mode === 'brd' || d.mode === 'brs'; q.className = 'brq' + (isBR ? ' on' : ''); q.innerHTML = isBR ? [['br', 'SOLO'], ['brd', 'DUO'], ['brs', 'SQUAD']].map(([k, n]) => `<button data-pmode="${k}" class="${d.mode === k ? 'sel' : ''}">${n}</button>`).join('') : ''; }
     $('modeBox').style.display = ''; $('mapBox').style.display = mapOn ? '' : 'none';
     if ($('picker').classList.contains('on')) renderPicker();
   }
   function renderPicker() {
     const d = D(), mapOn = LOCAL && !d.online;
-    $('pkModes').innerHTML = MODES.map(([id, nm]) => `<button class="pk-mode ${d.mode === id ? 'sel' : ''}" data-pmode="${id}"><canvas width="16" height="16" data-ic="${id}"></canvas><div><b>${esc(nm)}</b><span>${esc((MODE_INFO[id] || ['',[]])[0])}</span><div class="pk-tags">${(MODE_INFO[id] || ['',[]])[1].map((t) => `<em>${t}</em>`).join('')}</div></div></button>`).join('');
+    const BRI = { br: ['SOLO', '1 KİŞİ'], brd: ['DUO', '2 KİŞİ'], brs: ['SQUAD', '4 KİŞİ'] }, isBR = !!BRI[d.mode];
+    $('pkHero').className = isBR ? 'sel' : '';
+    $('pkHero').innerHTML = `<canvas width="16" height="16" data-ic="${isBR ? d.mode : 'br'}"></canvas><div class="hh"><span class="hb">ÖNE ÇIKAN</span><h3>BATTLE ROYALE</h3><p>Paraşütle dal, sandık aç, araba sür, küçülen fırtınadan kaç. Son hayatta kalan kazanır.</p><div class="brseg">${Object.keys(BRI).map((k) => `<button data-pmode="${k}" class="${d.mode === k ? 'sel' : ''}"><span>${BRI[k][0]}<small>${BRI[k][1]}</small></span></button>`).join('')}</div></div>`;
+    $('pkModes').innerHTML = MODES.filter(([id]) => !BRI[id]).map(([id, nm]) => `<button class="pk-mode ${d.mode === id ? 'sel' : ''}" data-pmode="${id}"><canvas width="16" height="16" data-ic="${id}"></canvas><div><b>${esc(nm)}</b><span>${esc((MODE_INFO[id] || ['',[]])[0])}</span><div class="pk-tags">${((MODE_INFO[id] || ['',[]])[1]).map((t) => `<em>${esc(t)}</em>`).join('')}</div></div></button>`).join('');
+    $('pkHero').querySelectorAll('canvas[data-ic]').forEach((cv) => drawModeIcon(cv, cv.dataset.ic));
     $('pkModes').querySelectorAll('canvas[data-ic]').forEach((cv) => drawModeIcon(cv, cv.dataset.ic));
     $('pkMaps').className = 'pk-maps' + (mapOn ? '' : ' off');
     $('pkMaps').innerHTML = MAPS.map(([id, nm]) => `<button class="pk-map ${d.map === id ? 'sel' : ''}" data-pmap="${id}"><img alt="" src="${mapThumb(id)}"><b>${esc(nm)}</b><small>${id < 0 ? 'Her maçta farklı bir harita' : esc(MAP_INFO[id] || '')}</small></button>`).join('');
@@ -458,6 +463,7 @@
     const ms = PR.missionState().filter((m) => !m.claimed).slice(0, 3);
     const lv = PR.level ? PR.level() : 1, ranked = S && S.acct ? S.rank + ' ' + S.mmr : 'Giriş gerekli';
     el.innerHTML = `<div class="hrow">
+      <button class="hc br" data-hopen="1"><small>ÖNE ÇIKAN &middot; ${esc(({ br: 'SOLO', brd: 'DUO', brs: 'SQUAD' })[d.mode] || 'SOLO')}</small><b>BATTLE ROYALE</b></button>
       <button class="hc ${bonus ? 'dim' : 'hot'}" data-hbonus="1"><small>GÜNLÜK BONUS</small><b>${bonus ? 'Alındı \u2713' : '+200 PX +3 \u25C6'}</b></button>
       <button class="hc" data-hgo="pass" style="border-color:${si.col}"><small>SEZON ${si.no} &middot; ${esc(si.name)}</small><b>${si.days} gün ${si.hours} sa kaldı</b></button>
       <button class="hc gold" data-hq="comp"><small>REKABETÇİ 5v5</small><b>${esc(ranked)}</b></button>
@@ -537,6 +543,7 @@
   $('nav').addEventListener('click', (e) => { const b = e.target.closest('[data-nav]'); if (b) { VA.ui(); go(b.dataset.nav); } });
   $('modeBox').addEventListener('click', () => openPicker('mode'));
   $('mapBox').addEventListener('click', () => openPicker('map'));
+  $('brq').addEventListener('click', (e) => { const m = e.target.closest('[data-pmode]'); if (m) { D().mode = m.dataset.pmode; PR.save(); VA.ui(); buildSel(); } });
   $('picker').addEventListener('click', (e) => {
     const t = e.target; if (t === $('picker') || t.closest('#pkClose')) return closePicker();
     const m = t.closest('[data-pmode]'), p = t.closest('[data-pmap]');
@@ -587,6 +594,7 @@
     else if (d.pleave) NET.leaveParty(); else if (d.pkick) NET.kick(d.pkick);
     else if (d.hbonus) { if (PR.claimBonus()) toast('+200 PX ve 3 elmas!'); else toast('Bugünkü bonusu aldın', true); render(); }
     else if (d.hgo) go(d.hgo);
+    else if (d.hopen) { if (!/^br/.test(D().mode)) { D().mode = 'br'; PR.save(); buildSel(); } openPicker('mode'); }
     else if (d.hq) { D().mode = d.hq; PR.save(); buildSel(); $('play').click(); }
     else if (d.bonus) { if (PR.claimBonus()) toast('+200 PX ve 3 elmas!'); render(); }
     else if (d.claim) { if (PR.claimMission(d.claim)) toast('Görev ödülü alındı'); render(); }

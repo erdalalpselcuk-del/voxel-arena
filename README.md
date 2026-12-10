@@ -170,3 +170,8 @@ Sürekli açık kalma için bkz. **DEPLOY.md** (Fly.io, VPS + systemd + Caddy, R
 - **Paraşüt**: BR'de herkes turuncu-beyaz paraşütle iner, açılış animasyonu, salınım; kendi kameranda da paraşüt üstte görünür.
 - **Yere düşme (downed)**: karakter yatar.
 - Yatay koşuda hafif yana yatma (strafe roll).
+
+## Yeni maç seçici (Fortnite / CoD tarzı)
+- Üstte büyük **BATTLE ROYALE** afişi + SOLO / DUO / SQUAD seçimi, altında diğer modlar kart ızgarasında, en altta yatay kaydırmalı harita şeridi.
+- Ana ekranda altın renkli eğik **OYNA** butonu; BR seçiliyken yanında hızlı SOLO/DUO/SQUAD seçici. Ana ekranda mor "ÖNE ÇIKAN · BATTLE ROYALE" kartı.
+- Mobil (dikey/yatay) için ayrı yerleşim; küçük ekranlarda menü taşması düzeltildi.
