@@ -175,3 +175,6 @@ Sürekli açık kalma için bkz. **DEPLOY.md** (Fly.io, VPS + systemd + Caddy, R
 - Üstte büyük **BATTLE ROYALE** afişi + SOLO / DUO / SQUAD seçimi, altında diğer modlar kart ızgarasında, en altta yatay kaydırmalı harita şeridi.
 - Ana ekranda altın renkli eğik **OYNA** butonu; BR seçiliyken yanında hızlı SOLO/DUO/SQUAD seçici. Ana ekranda mor "ÖNE ÇIKAN · BATTLE ROYALE" kartı.
 - Mobil (dikey/yatay) için ayrı yerleşim; küçük ekranlarda menü taşması düzeltildi.
+
+## Test odası (host)
+Sunucular → **TEST ODASI AÇ** (veya maç seçicide "TEST ODASI" butonu): seçili modda özel oda, hazırım beklemeden başlar; bot sayısı 0–24, istersen **ölümsüz**. BR'de 0 botla tek başına tüm sistemleri (sandık, araba, fırtına) deneyebilirsin.

@@ -219,6 +219,7 @@
   // ---------- hasar ve ölüm ----------
   G.damage = function (v, amount, killer, weapon, fromPos, head) {
     if (!v.alive || this.roundOver) return false;
+    if (v.god) return false;
     if (v.shieldUntil > Date.now() && killer !== v) return false;
     if (this.isTeam() && killer && killer !== v && (killer.team | 0) === (v.team | 0)) return false;
     if (killer && killer !== v && this.sameSq(killer, v)) return false;

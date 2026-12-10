@@ -29,7 +29,7 @@ function createRoom(opt) {
   const code = newCode(), sockets = new Map();
   const mode = isMode(opt.mode) ? opt.mode : null; // null = her turda değişen karışık mod
   const room = {
-    code, priv: !!opt.priv, host: 0, sockets, emptyAt: 0, born: Date.now(),
+    code, priv: !!opt.priv || !!opt.test, test: !!opt.test, god: !!opt.god, host: 0, sockets, emptyAt: 0, born: Date.now(),
     game: new Game({
       rotate: !mode, allowHeavy: false, mode: mode || MODE_ORDER[Math.floor(Math.random() * MODE_ORDER.length)],
       onEnd: (res) => { for (const q of res.players) lobby.rankResult(q.uid, q.team === res.win, q.kills); },
@@ -38,8 +38,9 @@ function createRoom(opt) {
     }),
   };
   room.fixedMode = mode;
-  room.game.fillBots(mode && MODES[mode].ranked ? 0 : mode && MODES[mode].br ? Math.max(14, cl(opt.bots, 0, 32, 14)) : cl(opt.bots, 0, room.game.cap(), Math.min(MIN_PLAYERS, room.game.cap())));
-  if (room.game.mode().ranked || opt.priv) room.game.readyOn(room.game.mode().ranked ? 2 : 1, 90000); // hazırım aşaması
+  room.game.fillBots(mode && MODES[mode].ranked ? 0 : mode && MODES[mode].br ? (opt.test ? cl(opt.bots, 0, 32, 0) : Math.max(14, cl(opt.bots, 0, 32, 14))) : cl(opt.bots, 0, room.game.cap(), Math.min(MIN_PLAYERS, room.game.cap())));
+  if (opt.test) room.game.test = true;
+  if (!opt.test && (room.game.mode().ranked || opt.priv)) room.game.readyOn(room.game.mode().ranked ? 2 : 1, 90000); // hazırım aşaması
   rooms.set(code, room);
   return room;
 }
@@ -65,7 +66,7 @@ function resolveRoom(msg, ip, mmr) {
     const r = rooms.get(String(req.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4));
     return r ? (joinable(r) ? r : 'full') : 'noroom';
   }
-  if (req.kind === 'create') return createRoom({ mode: req.mode, bots: req.bots, priv: !!req.priv }) || 'busy';
+  if (req.kind === 'create') return createRoom({ mode: req.mode, bots: req.bots, priv: !!req.priv, test: !!req.test, god: !!req.god }) || 'busy';
   return quickRoom(typeof req.mode === 'string' ? req.mode : '', !!req.real, mmr) || 'busy';
 }
 
@@ -118,6 +119,7 @@ wss.on('connection', (ws, req) => {
       if (acc) msg.name = String(acc.name || msg.name).slice(0, 16);
       else if (!lobby.nameFree(msg.name, '')) { msg.name = 'Misafir' + (100 + Math.floor(Math.random() * 900)); ws.send(JSON.stringify({ t: 'note', m: 'Bu ad kayıtlı bir hesaba ait; Misafir adıyla giriyorsun' })); }
       const p = g.addPlayer(msg, true);
+      if (p && r.god) p.god = true;
       if (p) { p.cid = cid; if (acc) { p.uid = acc.uid; p.mmr = acc.mmr; p.ver = 1; } }
       if (!p) { r.sockets.delete(tmp); ws.send(JSON.stringify({ t: 'full' })); return ws.close(); }
       room = r; id = p.id; r.emptyAt = 0;

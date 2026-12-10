@@ -128,7 +128,7 @@
     const d = D(), mapOn = LOCAL && !d.online;
     const BRI = { br: ['SOLO', '1 KİŞİ'], brd: ['DUO', '2 KİŞİ'], brs: ['SQUAD', '4 KİŞİ'] }, isBR = !!BRI[d.mode];
     $('pkHero').className = isBR ? 'sel' : '';
-    $('pkHero').innerHTML = `<canvas width="16" height="16" data-ic="${isBR ? d.mode : 'br'}"></canvas><div class="hh"><span class="hb">ÖNE ÇIKAN</span><h3>BATTLE ROYALE</h3><p>Paraşütle dal, sandık aç, araba sür, küçülen fırtınadan kaç. Son hayatta kalan kazanır.</p><div class="brseg">${Object.keys(BRI).map((k) => `<button data-pmode="${k}" class="${d.mode === k ? 'sel' : ''}"><span>${BRI[k][0]}<small>${BRI[k][1]}</small></span></button>`).join('')}</div></div>`;
+    $('pkHero').innerHTML = `<canvas width="16" height="16" data-ic="${isBR ? d.mode : 'br'}"></canvas><div class="hh"><span class="hb">ÖNE ÇIKAN</span><h3>BATTLE ROYALE</h3><p>Paraşütle dal, sandık aç, araba sür, küçülen fırtınadan kaç. Son hayatta kalan kazanır.</p><div class="brseg">${Object.keys(BRI).map((k) => `<button data-pmode="${k}" class="${d.mode === k ? 'sel' : ''}"><span>${BRI[k][0]}<small>${BRI[k][1]}</small></span></button>`).join('')}</div><button class="mini" id="pkTest" style="margin-top:10px">TEST ODASI (host, tek başıma)</button></div>`;
     $('pkModes').innerHTML = MODES.filter(([id]) => !BRI[id]).map(([id, nm]) => `<button class="pk-mode ${d.mode === id ? 'sel' : ''}" data-pmode="${id}"><canvas width="16" height="16" data-ic="${id}"></canvas><div><b>${esc(nm)}</b><span>${esc((MODE_INFO[id] || ['',[]])[0])}</span><div class="pk-tags">${((MODE_INFO[id] || ['',[]])[1]).map((t) => `<em>${esc(t)}</em>`).join('')}</div></div></button>`).join('');
     $('pkHero').querySelectorAll('canvas[data-ic]').forEach((cv) => drawModeIcon(cv, cv.dataset.ic));
     $('pkModes').querySelectorAll('canvas[data-ic]').forEach((cv) => drawModeIcon(cv, cv.dataset.ic));
@@ -397,6 +397,7 @@
     const rooms = isOn ? `<span class="lab">ODALAR</span><button class="btn go" data-quick="1">HIZLI OYUN</button><button class="btn" data-real="1">GERÇEK OYUNCU ARA (botsuz)</button><div class="phint" style="text-align:left">Sunucu seni uygun bir odaya koyar; yoksa yeni oda açar. Seçili mod: <b>${esc(mn(D().mode))}</b></div>
       <span class="lab">ODA KUR</span><div class="row">${sel('rmMode', '<option value="">Karışık (her tur değişir)</option>' + MODES.filter((m) => m[0] !== 'rnd').map((m) => `<option value="${m[0]}" ${D().mode === m[0] ? 'selected' : ''}>${esc(m[1])}</option>`).join(''))}${sel('rmBots', [0, 4, 8, 12].map((n) => `<option value="${n}" ${n === 4 ? 'selected' : ''}>${n ? 'Bot dolgusu: ' + n : 'Botsuz'}</option>`).join(''))}</div>
       <label class="row" style="gap:8px;margin:6px 0;font:600 14px var(--hud)"><input type="checkbox" id="rmPriv" checked> Özel oda (yalnızca kodla girilir)</label><button class="btn" data-mkroom="1">ODA KUR</button>
+      <span class="lab">TEST ODASI (SEN HOST, TEK BAŞINA)</span><div class="row">${sel('tsBots', [0, 2, 4, 8, 14, 24].map((n) => `<option value="${n}" ${n === 0 ? 'selected' : ''}>${n ? 'Bot: ' + n : 'Botsuz (yalnızca ben)'}</option>`).join(''))}</div><label class="row" style="gap:8px;margin:6px 0;font:600 14px var(--hud)"><input type="checkbox" id="tsGod"> Ölümsüz (test)</label><button class="btn go" data-mktest="1">TEST ODASI AÇ</button><div class="phint" style="text-align:left">Seçili modda özel oda açar; hazırım beklemez, hemen başlar. Mod: <b>${esc(mn(D().mode))}</b></div>
       <span class="lab">KODLA KATIL</span><div class="row"><input id="rmCode" maxlength="4" placeholder="ABCD" style="${inp};width:96px;text-transform:uppercase;letter-spacing:.2em;text-align:center"><button class="mini" data-joincode="1">Katıl</button></div>
       <span class="lab">AÇIK ODALAR <button class="mini alt" data-refrooms="1" style="margin-left:6px">Yenile</button></span><div class="list" id="roomList"><div class="phint">Yükleniyor…</div></div>` : '';
     const cnt = isOn && live() ? `<div class="phint" style="text-align:left">Şu an <b>${NET.S.lobby}</b> kişi lobide, <b>${NET.S.game}</b> kişi oyunda.</div>` : '';
@@ -549,6 +550,7 @@
     const m = t.closest('[data-pmode]'), p = t.closest('[data-pmap]');
     if (m) { D().mode = m.dataset.pmode; PR.save(); VA.ui(); renderPicker(); buildSel(); }
     else if (p) { D().map = +p.dataset.pmap; PR.save(); VA.ui(); renderPicker(); buildSel(); }
+    else if (t.closest('#pkTest')) { closePicker(); roomReq = { kind: 'create', mode: D().mode === 'rnd' ? 'br' : D().mode, bots: 0, priv: true, test: true, god: false }; play(); }
     else if (t.closest('#pkPlay')) { closePicker(); play(); }
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('picker').classList.contains('on')) closePicker(); });
@@ -617,6 +619,7 @@
     else if (d.srv != null) { const s = SERVERS[+d.srv]; D().online = false; D().mode = s[1]; D().map = s[2]; PR.save(); buildSel(); play(); }
     else if (d.real) { roomReq = { kind: 'quick', real: true, mode: D().mode === 'rnd' ? '' : D().mode }; play(); }
     else if (d.quick) { roomReq = { kind: 'quick', mode: D().mode === 'rnd' ? '' : D().mode }; play(); }
+    else if (d.mktest) { roomReq = { kind: 'create', mode: D().mode === 'rnd' ? 'br' : D().mode, bots: +$('tsBots').value, priv: true, test: true, god: $('tsGod').checked }; play(); }
     else if (d.mkroom) { roomReq = { kind: 'create', mode: $('rmMode').value, bots: +$('rmBots').value, priv: $('rmPriv').checked }; play(); }
     else if (d.joincode) { const c = $('rmCode').value.trim().toUpperCase(); if (c.length !== 4) return toast('Oda kodu 4 karakter olmalı', true); roomReq = { kind: 'code', code: c }; play(); }
     else if (d.joinroom) { roomReq = { kind: 'code', code: d.joinroom }; play(); }
