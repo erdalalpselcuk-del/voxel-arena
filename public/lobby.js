@@ -394,14 +394,15 @@
     const conn = LOCAL ? `<div class="tabs"><button class="tab ${on ? '' : 'sel'}" data-conn="0">Yerel (botlar)</button><button class="tab ${on ? 'sel' : ''}" data-conn="1">Çevrimiçi sunucu</button></div>${on ? `<div class="row"><input id="srvAddr" value="${esc(addr)}" maxlength="80" aria-label="Sunucu adresi" style="flex:1;min-width:150px;padding:8px;background:rgba(0,0,0,.45);color:#fff;border:2px solid rgba(255,255,255,.2);font:600 15px var(--hud);user-select:text"><button class="mini" data-saveaddr="1">Kaydet</button></div><div class="phint" style="text-align:left">Kendi bilgisayarında <b>npm start</b> çalıştır, adres <b>ws://localhost:3000</b> olsun. Başkasının sunucusu için ws://IP:3000 ya da wss://alanadi yaz. OYNA'ya basınca bağlanır.</div>` : '<div class="phint" style="text-align:left">Tarayıcı içinde botlara karşı oynarsın. İnternet gerekmez.</div>'}` : '';
     const isOn = !LOCAL || on, inp = 'padding:8px;background:rgba(0,0,0,.45);color:#fff;border:2px solid rgba(255,255,255,.2);font:600 15px var(--hud);user-select:text';
     const sel = (id, opts) => `<select id="${id}" style="${inp};flex:1;min-width:110px">${opts}</select>`;
+    const testP = `      <span class="lab">TEST ODASI (SEN HOST, TEK BAŞINA)</span><div class="row">${sel('tsBots', [0, 2, 4, 8, 14, 24].map((n) => `<option value="${n}" ${n === 0 ? 'selected' : ''}>${n ? 'Bot: ' + n : 'Botsuz (yalnızca ben)'}</option>`).join(''))}</div><label class="row" style="gap:8px;margin:6px 0;font:600 14px var(--hud)"><input type="checkbox" id="tsGod"> Ölümsüz (test)</label><button class="btn go" data-mktest="1">TEST ODASI AÇ</button><div class="phint" style="text-align:left">Seçili modda özel oda açar; hazırım beklemez, hemen başlar. Mod: <b>${esc(mn(D().mode))}</b></div>`;
     const rooms = isOn ? `<span class="lab">ODALAR</span><button class="btn go" data-quick="1">HIZLI OYUN</button><button class="btn" data-real="1">GERÇEK OYUNCU ARA (botsuz)</button><div class="phint" style="text-align:left">Sunucu seni uygun bir odaya koyar; yoksa yeni oda açar. Seçili mod: <b>${esc(mn(D().mode))}</b></div>
       <span class="lab">ODA KUR</span><div class="row">${sel('rmMode', '<option value="">Karışık (her tur değişir)</option>' + MODES.filter((m) => m[0] !== 'rnd').map((m) => `<option value="${m[0]}" ${D().mode === m[0] ? 'selected' : ''}>${esc(m[1])}</option>`).join(''))}${sel('rmBots', [0, 4, 8, 12].map((n) => `<option value="${n}" ${n === 4 ? 'selected' : ''}>${n ? 'Bot dolgusu: ' + n : 'Botsuz'}</option>`).join(''))}</div>
       <label class="row" style="gap:8px;margin:6px 0;font:600 14px var(--hud)"><input type="checkbox" id="rmPriv" checked> Özel oda (yalnızca kodla girilir)</label><button class="btn" data-mkroom="1">ODA KUR</button>
-      <span class="lab">TEST ODASI (SEN HOST, TEK BAŞINA)</span><div class="row">${sel('tsBots', [0, 2, 4, 8, 14, 24].map((n) => `<option value="${n}" ${n === 0 ? 'selected' : ''}>${n ? 'Bot: ' + n : 'Botsuz (yalnızca ben)'}</option>`).join(''))}</div><label class="row" style="gap:8px;margin:6px 0;font:600 14px var(--hud)"><input type="checkbox" id="tsGod"> Ölümsüz (test)</label><button class="btn go" data-mktest="1">TEST ODASI AÇ</button><div class="phint" style="text-align:left">Seçili modda özel oda açar; hazırım beklemez, hemen başlar. Mod: <b>${esc(mn(D().mode))}</b></div>
+${testP}
       <span class="lab">KODLA KATIL</span><div class="row"><input id="rmCode" maxlength="4" placeholder="ABCD" style="${inp};width:96px;text-transform:uppercase;letter-spacing:.2em;text-align:center"><button class="mini" data-joincode="1">Katıl</button></div>
       <span class="lab">AÇIK ODALAR <button class="mini alt" data-refrooms="1" style="margin-left:6px">Yenile</button></span><div class="list" id="roomList"><div class="phint">Yükleniyor…</div></div>` : '';
     const cnt = isOn && live() ? `<div class="phint" style="text-align:left">Şu an <b>${NET.S.lobby}</b> kişi lobide, <b>${NET.S.game}</b> kişi oyunda.</div>` : '';
-    setBody(`${conn}${cnt}${rooms}${isOn ? '' : `<span class="lab">ÖRNEK SUNUCU LİSTESİ</span><div class="list">${SERVERS.map((s, i) => `<div><div class="grow">${s[0]}<small>${mn(s[1])} &middot; ${esc(mp(s[2]))} &middot; ${s[3]}/16 &middot; ${s[4]} ms</small></div><button class="mini" data-srv="${i}">Katıl</button></div>`).join('')}</div><div class="phint">${LOCAL ? 'Tarayıcı sürümünde "katıl", seçilen mod ve haritayla botlara karşı yerel bir oyun başlatır.' : 'Bu adresteki gerçek sunucuya OYNA ile bağlanırsın; liste örnektir.'}</div>`}`);
+    setBody(`${conn}${cnt}${rooms}${isOn ? '' : `${testP}<span class="lab">ÖRNEK SUNUCU LİSTESİ</span><div class="list">${SERVERS.map((s, i) => `<div><div class="grow">${s[0]}<small>${mn(s[1])} &middot; ${esc(mp(s[2]))} &middot; ${s[3]}/16 &middot; ${s[4]} ms</small></div><button class="mini" data-srv="${i}">Katıl</button></div>`).join('')}</div><div class="phint">${LOCAL ? 'Tarayıcı sürümünde "katıl", seçilen mod ve haritayla botlara karşı yerel bir oyun başlatır.' : 'Bu adresteki gerçek sunucuya OYNA ile bağlanırsın; liste örnektir.'}</div>`}`);
     if (isOn) loadRooms();
   }
   function httpBase() {
@@ -550,7 +551,7 @@
     const m = t.closest('[data-pmode]'), p = t.closest('[data-pmap]');
     if (m) { D().mode = m.dataset.pmode; PR.save(); VA.ui(); renderPicker(); buildSel(); }
     else if (p) { D().map = +p.dataset.pmap; PR.save(); VA.ui(); renderPicker(); buildSel(); }
-    else if (t.closest('#pkTest')) { closePicker(); roomReq = { kind: 'create', mode: D().mode === 'rnd' ? 'br' : D().mode, bots: 0, priv: true, test: true, god: false }; play(); }
+    else if (t.closest('#pkTest')) { closePicker(); roomReq = { kind: 'create', mode: /^br/.test(D().mode) ? D().mode : 'br', bots: 0, priv: true, test: true, god: false }; play(); }
     else if (t.closest('#pkPlay')) { closePicker(); play(); }
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('picker').classList.contains('on')) closePicker(); });
@@ -813,7 +814,7 @@
       let a = ($('srvAddr') ? $('srvAddr').value : D().server || 'ws://localhost:3000').trim();
       if (!/^wss?:\/\//.test(a)) a = (location.protocol === 'https:' && !/^localhost|^127\./.test(a) ? 'wss://' : 'ws://') + a;
       D().server = a; PR.save(); info.server = a; VA.hooks.status('Bağlanılıyor: ' + a);
-    } else if (LOCAL) { roomReq = null; startMatchmaking(); return; }
+    } else if (LOCAL) { const t = roomReq && roomReq.test ? roomReq : null; roomReq = null; if (t) { info.mode = t.mode; info.test = 1; info.testBots = t.bots | 0; info.god = t.god ? 1 : 0; info.room = null; VA.hooks.status(''); VA.start(info); return; } startMatchmaking(); return; }
     info.room = roomReq || { kind: 'quick', mode: D().mode === 'rnd' ? '' : D().mode }; roomReq = null;
     VA.hooks.status('Oda aranıyor…');
     VA.start(info);

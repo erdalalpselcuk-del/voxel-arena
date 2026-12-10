@@ -23,8 +23,8 @@
           broadcast: (o, skip) => { if (skip !== this.pid) deliver(o); },
         });
         this.pid = 1; window.VGameInst = game; // ilk oyuncu her zaman 1 numara
-        game.addPlayer(m, true);
-        muted = true; game.fillBots(7); muted = false; // botlar ilk anlık görüntüyle görünür
+        const hp = game.addPlayer(m, true); if (m.god && hp) hp.god = true; if (m.test) game.test = true;
+        muted = true; game.fillBots(m.test ? m.testBots | 0 : /^br/.test(m.mode || '') ? 14 : 7); muted = false; // botlar ilk anlık görüntüyle görünür
         let last = Date.now();
         ticker = setInterval(() => { const now = Date.now(), dt = Math.min(0.1, (now - last) / 1000); last = now; if (document.body.classList.contains('paused')) return; game.step(dt); }, 50);
       } else if (game) game.onMsg(this.pid, m);
