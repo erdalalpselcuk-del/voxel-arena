@@ -70,7 +70,7 @@
 
   G.newMap = function () {
     this.seed = (Math.floor(Math.random() * 0xffffff) | 1);
-    this.map = VM.generate(this.seed, this.themeIdx);
+    this.map = VM.generate(this.seed, this.themeIdx, this.mode().br ? 2 : 1);
     this.tags.clear(); this.loot.clear(); this.projs.length = 0;
     this.pk = this.map.pickups.map((p) => ({ on: true, at: 0, kind: p.kind }));
     if (this.modeKey === 'rocket') this.pk.forEach((p, i) => { if (p.kind[0] === 'w' || p.kind === 'gren') p.on = false, p.disabled = true; });
@@ -159,7 +159,7 @@
   };
 
   G.initMsg = function (p) {
-    return { t: 'init', id: p.id, seed: this.seed, theme: this.themeIdx, mode: this.modeKey, win: this.mode().win, label: this.mode().label, ts: this.tscore, fl: this.flagsPub(), zw: this.zwPub(), p: p.pos, hp: p.hp, owned: p.owned, gren: p.gren, w: p.w,
+    return { t: 'init', id: p.id, sc: this.map.SIZE / 48, seed: this.seed, theme: this.themeIdx, mode: this.modeKey, win: this.mode().win, label: this.mode().label, ts: this.tscore, fl: this.flagsPub(), zw: this.zwPub(), p: p.pos, hp: p.hp, owned: p.owned, gren: p.gren, w: p.w,
       players: [...this.players.values()].filter((q) => q.joined).map((q) => this.pub(q)),
       tags: [...this.tags.values()].map((g) => ({ id: g.id, p: g.p, owner: g.owner })),
       loot: [...this.loot.values()].map(lootPub),
@@ -238,7 +238,7 @@
     const c = (v.owned || []).filter((w) => MELEE.indexOf(w) < 0 && w !== 1);
     if (!c.length) return;
     const w = c.indexOf(v.w) >= 0 ? v.w : c[c.length - 1];
-    if (this.loot.size >= (this.mode().br ? 160 : LOOT_MAX)) { const old = this.loot.keys().next().value; this.loot.delete(old); this.broadcast({ t: 'lootGone', id: old, kind: 'expire' }); }
+    if (this.loot.size >= (this.mode().br ? 420 : LOOT_MAX)) { const old = this.loot.keys().next().value; this.loot.delete(old); this.broadcast({ t: 'lootGone', id: old, kind: 'expire' }); }
     const l = { id: this.nextLoot++, w, p: [v.pos[0], v.pos[1], v.pos[2]], born: Date.now(), from: v.id, cl: v.cl | 0, n: v.name, h: v.human ? 1 : 0 };
     this.loot.set(l.id, l); this.broadcast({ t: 'loot', id: l.id, w: l.w, p: l.p, from: v.id, cl: l.cl, n: l.n, h: l.h });
   };
@@ -307,7 +307,7 @@
       this.roundOver = false; this.tscore = [0, 0];
       for (const p of this.players.values()) { p.score = 0; p.kills = 0; p.deaths = 0; p.pos = this.spawnFor(p); p.hp = 100; p.armor = 0; p.alive = true; p.vy = 0; p.place = 0; p.late = false; p.down = false; this.loadout(p); }
       if (this.mode().br) { this.brAssign(); for (const p of this.players.values()) { p.pos[1] = VM.H - 1; p.chute = true; p.shieldUntil = Date.now() + 9000; } this.brN = this.brUnits(); }
-      this.broadcast({ t: 'newround', seed: this.seed, theme: this.themeIdx, mode: this.modeKey, win: this.mode().win, label: this.mode().label, ts: this.tscore, fl: this.flagsPub(), zw: this.zwPub(),
+      this.broadcast({ t: 'newround', sc: this.map.SIZE / 48, seed: this.seed, theme: this.themeIdx, mode: this.modeKey, win: this.mode().win, label: this.mode().label, ts: this.tscore, fl: this.flagsPub(), zw: this.zwPub(),
         loot: [...this.loot.values()].map(lootPub), players: [...this.players.values()].map((p) => Object.assign(this.pub(p), { owned: p.owned, gren: p.gren })), pk: this.pk.map((k) => (k.on ? 1 : 0)) });
   };
 
@@ -323,19 +323,19 @@
   };
   G.sameSq = function (a, b) { return this.mode().br && (this.mode().sq | 0) > 1 && a.sq === b.sq; };
   G.brNext = function (cur, r1) {
-    const a = Math.random() * 6.283, off = Math.max(0, cur[2] - r1) * 0.55 * Math.random(), S = VM.SIZE;
+    const a = Math.random() * 6.283, off = Math.max(0, cur[2] - r1) * 0.55 * Math.random(), S = this.map.SIZE;
     return [Math.min(S - r1, Math.max(r1, cur[0] + Math.cos(a) * off)), Math.min(S - r1, Math.max(r1, cur[1] + Math.sin(a) * off)), r1];
   };
   G.brInit = function () {
     this.brEnding = false; this.brN = 0;
     this.cars = [];
     if (!this.mode().br) { this.storm = null; return; }
-    const now = Date.now(), S = VM.SIZE, start = [S / 2, S / 2, 36];
-    this.storm = { born: now, ph: 0, st: 'wait', t0: now, t1: now + BR_PH[0].wait * 1000, from: start, nxt: this.brNext(start, BR_PH[0].r), lastDmg: now, lastPub: 0 };
+    const now = Date.now(), S = this.map.SIZE, K = S / 48, start = [S / 2, S / 2, 36 * K];
+    this.storm = { born: now, ph: 0, st: 'wait', t0: now, t1: now + BR_PH[0].wait * 1000, from: start, nxt: this.brNext(start, BR_PH[0].r * K), lastDmg: now, lastPub: 0 };
     this.loot.clear();
-    this.brLootFill(44, 36);
-    for (let i = 0; i < 16; i++) this.brLootAt(this.spawn(), -1, 'chest');
-    this.cars = []; for (let i = 0; i < 5; i++) { const sp = this.spawn(); this.cars.push({ id: i + 1, p: [sp[0], sp[1], sp[2]], yaw: Math.random() * 6.28, drv: 0 }); }
+    this.brLootFill(44 * K * K | 0, 36 * K * K | 0);
+    for (let i = 0; i < 16 * K * K; i++) this.brLootAt(this.spawn(), -1, 'chest');
+    this.cars = []; for (let i = 0; i < 5 * K * K - 4; i++) { const sp = this.spawn(); this.cars.push({ id: i + 1, p: [sp[0], sp[1], sp[2]], yaw: Math.random() * 6.28, drv: 0 }); }
   };
   G.brWeapon = function () {
     const r = Math.random(), tier = r < 0.58 ? 0 : r < 0.85 ? 1 : r < 0.97 ? 2 : 3, all = PRIMARY_OK.concat(HEAVY, PISTOLS.slice(1)), c = all.filter((w) => (RARITY[w] | 0) === tier);
@@ -377,10 +377,10 @@
     if (this.mode().br) for (const q of this.players.values()) if (q.chute && (!q.alive || this.map.solidBox(q.pos[0], q.pos[1] - 0.05, q.pos[2]))) q.chute = false;
     const s = this.storm; if (!this.mode().br || !s || this.roundOver || this.rdy) return;
     if (s.ph === 0 && s.st === 'wait') this.brN = Math.max(this.brN, this.players.size);
-    if (s.st === 'wait' && now >= s.t1) { s.st = 'shrink'; s.t0 = now; s.t1 = now + BR_PH[s.ph].shrink * 1000; this.broadcast({ t: 'chat', id: 0, name: 'FIRTINA', text: 'Alan daralıyor!' }); this.brSupply(); }
+    if (s.st === 'wait' && now >= s.t1) { s.st = 'shrink'; s.t0 = now; s.t1 = now + BR_PH[s.ph].shrink * (this.map.SIZE > 48 ? 1.5 : 1) * 1000; this.broadcast({ t: 'chat', id: 0, name: 'FIRTINA', text: 'Alan daralıyor!' }); this.brSupply(); }
     else if (s.st === 'shrink' && now >= s.t1) {
       s.from = s.nxt.slice();
-      if (s.ph < BR_PH.length - 1) { s.ph++; s.st = 'wait'; s.t0 = now; s.t1 = now + BR_PH[s.ph].wait * 1000; s.nxt = this.brNext(s.from, BR_PH[s.ph].r); }
+      if (s.ph < BR_PH.length - 1) { s.ph++; s.st = 'wait'; s.t0 = now; s.t1 = now + BR_PH[s.ph].wait * 1000; s.nxt = this.brNext(s.from, BR_PH[s.ph].r * (this.map.SIZE / 48)); }
       else { s.st = 'final'; s.t1 = now + 1e9; s.nxt = s.from; }
     }
     for (const q of [...this.players.values()]) { if (q.down && now - q.downAt > 40000) this.brFinal(q); if (q.car && !q.alive) this.carFree(q); }
@@ -699,14 +699,14 @@
       }
       case 'mark': { // takıma işaret (ping)
         if (!this.mode().br || !p.alive || (this.mode().sq | 0) < 2 || nowOk(p, 'mk', 800) === false) break;
-        const pt = Array.isArray(msg.p) ? msg.p.slice(0, 3).map((x) => clamp(x, -5, VM.SIZE + 5, 0)) : null; if (!pt) break;
+        const pt = Array.isArray(msg.p) ? msg.p.slice(0, 3).map((x) => clamp(x, -5, this.map.SIZE + 5, 0)) : null; if (!pt) break;
         for (const q of this.players.values()) if (q.human && q.sq === p.sq) this.send(q.id, { t: 'mark', from: p.id, p: pt });
         break;
       }
       case 'ready': if (this.rdy) { p.ready = true; this.rdyCheck(); } break;
       case 'state': {
         if (!p.alive || this.roundOver) break;
-        const np = [clamp(msg.p && msg.p[0], -5, VM.SIZE + 5, p.pos[0]), clamp(msg.p && msg.p[1], -5, VM.H + 5, p.pos[1]), clamp(msg.p && msg.p[2], -5, VM.SIZE + 5, p.pos[2])];
+        const np = [clamp(msg.p && msg.p[0], -5, this.map.SIZE + 5, p.pos[0]), clamp(msg.p && msg.p[1], -5, VM.H + 5, p.pos[1]), clamp(msg.p && msg.p[2], -5, this.map.SIZE + 5, p.pos[2])];
         const nowT = Date.now(), dtS = Math.min(1, (nowT - p.lastT) / 1000), limit = 24 * dtS + 2;
         const sp0 = p.pos.slice();
         if (p.lastT === 0 || Math.hypot(np[0] - p.pos[0], np[2] - p.pos[2]) <= limit) p.pos = np;

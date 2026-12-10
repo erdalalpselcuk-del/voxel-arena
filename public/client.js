@@ -62,12 +62,12 @@ const clouds = new THREE.Group(); scene.add(clouds);
 
 // ---------- harita ----------
 let M = null, mapMesh = null, mini = null, themeIdx = 0;
-function buildMap(seed, theme) {
+function buildMap(seed, theme, sc) {
   themeIdx = theme;
   const tv = THEME_VIS[theme];
   applyVis(tv, true);
   if (mapMesh) { scene.remove(mapMesh); mapMesh.material.dispose(); mapMesh = null; }
-  M = VM.generate(seed, theme);
+  M = VM.generate(seed, theme, sc === 2 ? 2 : 1);
   const list = [];
   for (let y = 0; y < M.H; y++) for (let z = 0; z < M.SIZE; z++) for (let x = 0; x < M.SIZE; x++) {
     const id = M.get(x, y, z); if (!id) continue;
@@ -526,7 +526,7 @@ function connect(info) {
 function resetLoadout(m) { me.owned = m.owned || [0, 1, 2]; me.gren = m.gren == null ? 2 : m.gren; me.w = m.w == null ? 2 : m.w; me.ammo = WP.map((w, i) => magOf(i)); me.reloadEnd = 0; me.armor = 0; me.hp = 100; setZoom(false); vmCur = -1; me.drawT = 0; me.fireT = 1; cache.wbar = ''; sfx.draw(); }
 function applyRound(m) {
   roundOver = false; MODE = m.mode; WIN = m.win; LABEL = m.label;
-  buildMap(m.seed, m.theme); clearTags(); clearProjs(); (m.loot || []).forEach(addLoot); ZONE = null; BRP = 0; zoneHide(); clearBR();
+  buildMap(m.seed, m.theme, m.sc); clearTags(); clearProjs(); (m.loot || []).forEach(addLoot); ZONE = null; BRP = 0; zoneHide(); clearBR();
   TS = m.ts || [0, 0]; $('mode').textContent = (MODE === 'kc' ? 'KILL CONFIRMED' : MODE === 'ffa' ? 'HERKES TEK' : MODE === 'tdm' ? 'TAKIM SAVAŞI' : MODE === 'ctf' ? 'BAYRAK KAPMACA' : MODE === 'zom' ? 'ZOMBİ DALGASI' : MODE === 'comp' ? 'REKABETÇİ 5v5' : MODE === 'big' ? 'BÜYÜK SAVAŞ' : MODE === 'br' ? 'BATTLE ROYALE' : MODE === 'brd' ? 'BR DUO' : MODE === 'brs' ? 'BR SQUAD' : 'ROKET ARENASI'); $('mapname').textContent = tr(M.name);
   if (m.pk) setPickups(m.pk);
   setFlags(m.fl); ZW = m.zw || 0;

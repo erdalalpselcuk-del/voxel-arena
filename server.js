@@ -38,7 +38,7 @@ function createRoom(opt) {
     }),
   };
   room.fixedMode = mode;
-  room.game.fillBots(mode && MODES[mode].ranked ? 0 : mode && MODES[mode].br ? (opt.test ? cl(opt.bots, 0, 32, 0) : Math.max(14, cl(opt.bots, 0, 32, 14))) : cl(opt.bots, 0, room.game.cap(), Math.min(MIN_PLAYERS, room.game.cap())));
+  room.game.fillBots(mode && MODES[mode].ranked ? 0 : mode && MODES[mode].br ? (opt.test ? cl(opt.bots, 0, 32, 0) : Math.max(20, cl(opt.bots, 0, 32, 14))) : cl(opt.bots, 0, room.game.cap(), Math.min(MIN_PLAYERS, room.game.cap())));
   if (opt.test) room.game.test = true;
   if (!opt.test && (room.game.mode().ranked || opt.priv)) room.game.readyOn(room.game.mode().ranked ? 2 : 1, 90000); // hazırım aşaması
   rooms.set(code, room);

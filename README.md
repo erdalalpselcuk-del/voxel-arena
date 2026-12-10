@@ -180,3 +180,6 @@ Sürekli açık kalma için bkz. **DEPLOY.md** (Fly.io, VPS + systemd + Caddy, R
 Sunucular → **TEST ODASI AÇ** (veya maç seçicide "TEST ODASI" butonu): seçili modda özel oda, hazırım beklemeden başlar; bot sayısı 0–24, istersen **ölümsüz**. BR'de 0 botla tek başına tüm sistemleri (sandık, araba, fırtına) deneyebilirsin.
 
 Not: Test odası artık yerel (çevrimdışı/tarayıcı içi) sürümde de çalışır; sunucu gerekmez.
+
+## Büyük BR haritası
+Battle Royale artık 96×96 (4 bölgenin birleşimi): 64 sandık, 16 araba, ~384 loot, 20 bot, büyütülmüş fırtına (yarıçaplar ×2, küçülme 1.5× yavaş). Diğer modlar 48×48 kalır. `VM.generate(seed, theme, 2)`.

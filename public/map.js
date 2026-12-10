@@ -1,6 +1,6 @@
 // Ortak modül: sunucu (Node) ve istemci (tarayıcı) aynı haritayı ve silah tablosunu kullanır.
 (function (root) {
-  const SIZE = 48; // x ve z boyutu
+  const BASE = 48; // x ve z boyutu (BR'de 2x: 96)
   const H = 18; // yükseklik
 
   // kind: bullet | melee | rocket ; slot tuşu = dizi sırası + 1
@@ -52,7 +52,8 @@
   }
 
   // Blok kimlikleri: 1 çimen/zemin, 2 sınır, 3 taş/beton, 4 tahta/sandık, 5 toprak/zemin2, 6 yaprak, 7 asfalt, 8 çatı, 9 tuğla
-  function generate(seed, theme) {
+  function generate(seed, theme, scale) {
+    scale = scale === 2 ? 2 : 1; const SIZE = BASE * scale;
     theme = ((theme | 0) % THEMES.length + THEMES.length) % THEMES.length;
     const rnd = mulberry32(seed >>> 0);
     const g = new Uint8Array(SIZE * H * SIZE);
@@ -72,7 +73,17 @@
     const column = (x, z, y0, y1, id) => { for (let y = y0; y <= y1; y++) set(x, y, z, id); };
     const topY = (x, z) => { for (let y = H - 1; y >= 0; y--) if (get(x, y, z)) return y; return 0; };
 
-    if (theme === 0) {
+    if (scale === 2) {
+      // ---- büyük harita (BR): dört 48'lik bölge yan yana birleştirilir, iç duvarlar kaldırılır ----
+      for (let q = 0; q < 4; q++) {
+        const sub = generate((seed * 5 + q * 977 + 13) >>> 0, theme, 1), ox = (q & 1) * BASE, oz = (q >> 1) * BASE;
+        for (let y = 0; y < H; y++) for (let z = 0; z < BASE; z++) for (let x = 0; x < BASE; x++) {
+          const id = sub.grid[(y * BASE + z) * BASE + x]; if (!id) continue;
+          if (id === 2 && y >= 1 && (x === 0 || x === BASE - 1 || z === 0 || z === BASE - 1)) continue;
+          g[idx(ox + x, y, oz + z)] = id;
+        }
+      }
+    } else if (theme === 0) {
       // ---- Yeşil Vadi: tepeler, ağaçlar, kayalar, ortada harabe kule ----
       const L = 9, lat = [];
       for (let i = 0; i <= L; i++) { lat.push([]); for (let j = 0; j <= L; j++) lat[i].push(rnd()); }
@@ -336,7 +347,7 @@
     return { SIZE, H, theme, name: THEMES[theme].name, get, raycast, solidBox, spawns, pickups, grid: g, topY };
   }
 
-  const api = { SIZE, H, WEAPONS, SLOTS, THEMES, generate, mulberry32 };
+  const api = { SIZE: BASE, H, WEAPONS, SLOTS, THEMES, generate, mulberry32 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.VMap = api;
 })(typeof self !== 'undefined' ? self : this);
