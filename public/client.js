@@ -215,6 +215,7 @@ function animAvatar(a, dt, t, p) {
   let bodyX = 0, bodyY = 0, sy = 1, lA = null, lB = null, armY = 1.15, roll = 0;
   if (a.dn) { bodyX = -1.35; bodyY = 0.28; lA = 0.15; lB = -0.1; }
   else if (a.ch) { lA = 0.25 + Math.sin(t * 2.1 + a.ph) * 0.12; lB = -0.1 + Math.sin(t * 2.3 + a.ph) * 0.1; armY = 1.78; roll = Math.sin(t * 1.4 + a.ph) * 0.1; bodyX = -0.05; }
+  else if (a.air && vy < -7) { bodyX = -1.15; bodyY = 0.45; lA = 0.35 + Math.sin(t * 9 + a.ph) * 0.12; lB = -0.3 + Math.sin(t * 9.5 + a.ph) * 0.12; armY = 1.6; roll = Math.sin(t * 6 + a.ph) * 0.08; }
   else if (a.air) { if (vy > 0.8) { lA = -0.75; lB = 0.35; bodyX = -0.08; armY = 1.5; } else { lA = 0.55; lB = -0.25; bodyX = 0.06; armY = 1.45; } }
   else if (a.cr) { sy = 0.78; bodyX = 0.2; const s = Math.sin(a.walk) * Math.min(0.5, mv * 0.3); lA = -0.55 + s; lB = 0.55 - s; }
   if (a.land > 0) { sy *= 1 - a.land * 0.16; bodyX += a.land * 0.12; }
