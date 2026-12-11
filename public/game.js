@@ -13,9 +13,9 @@
     comp: { key: 'comp', name: 'Rekabetçi 5v5', win: 40, label: 'Takım', team: true, tk: true, max: 10, ranked: true },
     big: { key: 'big', name: 'Büyük Savaş (32)', win: 40, label: 'Öldürme', max: 32 },
     zom: { key: 'zom', name: 'Zombi Dalgası', win: 6, label: 'Dalga', team: true, coop: true },
-    br: { key: 'br', name: 'Battle Royale', win: 1, label: 'Hayatta', max: 32, br: true, sq: 1 },
-    brd: { key: 'brd', name: 'BR Duo', win: 1, label: 'Hayatta', max: 32, br: true, sq: 2 },
-    brs: { key: 'brs', name: 'BR Squad', win: 1, label: 'Hayatta', max: 32, br: true, sq: 4 },
+    br: { key: 'br', name: 'Battle Royale', win: 1, label: 'Hayatta', max: 60, br: true, sq: 1 },
+    brd: { key: 'brd', name: 'BR Duo', win: 1, label: 'Hayatta', max: 60, br: true, sq: 2 },
+    brs: { key: 'brs', name: 'BR Squad', win: 1, label: 'Hayatta', max: 60, br: true, sq: 4 },
   };
   const MODE_ORDER = ['kc', 'ffa', 'rocket', 'tdm', 'ctf', 'zom'];
   const MODE_LIST = MODE_ORDER.concat(['comp', 'big', 'br', 'brd', 'brs']); // seçilebilir modlar (comp/big dönen odalarda çıkmaz)
@@ -60,7 +60,7 @@
   const G = Game.prototype;
   G.mode = function () { return MODES[this.modeKey]; };
   const nowOk = (p, key, ms) => { const t = Date.now(); p._rl = p._rl || {}; if (t - (p._rl[key] || 0) < ms) return false; p._rl[key] = t; return true; };
-  G.cap = function () { return Math.min(32, MODES[this.modeKey].max || MAX_PLAYERS); };
+  G.cap = function () { return Math.min(this.mode().br ? 60 : 32, MODES[this.modeKey].max || MAX_PLAYERS); };
   G.isTeam = function () { return !!MODES[this.modeKey].team; };
   G.pickTeam = function (want) {
     const n = [0, 0]; for (const q of this.players.values()) n[q.team | 0]++;

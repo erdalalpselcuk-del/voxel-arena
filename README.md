@@ -183,3 +183,5 @@ Not: Test odası artık yerel (çevrimdışı/tarayıcı içi) sürümde de çal
 
 ## Büyük BR haritası
 Battle Royale artık 96×96 (4 bölgenin birleşimi): 64 sandık, 16 araba, ~384 loot, 20 bot, büyütülmüş fırtına (yarıçaplar ×2, küçülme 1.5× yavaş). Diğer modlar 48×48 kalır. `VM.generate(seed, theme, 2)`.
+
+BR artık 41 oyuncu (sen + 40 bot), en fazla 60.
