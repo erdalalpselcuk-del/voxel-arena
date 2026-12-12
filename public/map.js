@@ -53,7 +53,7 @@
 
   // Blok kimlikleri: 1 çimen/zemin, 2 sınır, 3 taş/beton, 4 tahta/sandık, 5 toprak/zemin2, 6 yaprak, 7 asfalt, 8 çatı, 9 tuğla
   function generate(seed, theme, scale) {
-    scale = scale === 2 ? 2 : 1; const SIZE = BASE * scale;
+    scale = scale >= 2 ? Math.min(4, scale | 0) : 1; const SIZE = BASE * scale;
     theme = ((theme | 0) % THEMES.length + THEMES.length) % THEMES.length;
     const rnd = mulberry32(seed >>> 0);
     const g = new Uint8Array(SIZE * H * SIZE);
@@ -73,10 +73,10 @@
     const column = (x, z, y0, y1, id) => { for (let y = y0; y <= y1; y++) set(x, y, z, id); };
     const topY = (x, z) => { for (let y = H - 1; y >= 0; y--) if (get(x, y, z)) return y; return 0; };
 
-    if (scale === 2) {
+    if (scale >= 2) {
       // ---- büyük harita (BR): dört 48'lik bölge yan yana birleştirilir, iç duvarlar kaldırılır ----
-      for (let q = 0; q < 4; q++) {
-        const sub = generate((seed * 5 + q * 977 + 13) >>> 0, theme, 1), ox = (q & 1) * BASE, oz = (q >> 1) * BASE;
+      for (let q = 0; q < scale * scale; q++) {
+        const sub = generate((seed * 5 + q * 977 + 13) >>> 0, theme, 1), ox = (q % scale) * BASE, oz = ((q / scale) | 0) * BASE;
         for (let y = 0; y < H; y++) for (let z = 0; z < BASE; z++) for (let x = 0; x < BASE; x++) {
           const id = sub.grid[(y * BASE + z) * BASE + x]; if (!id) continue;
           if (id === 2 && y >= 1 && (x === 0 || x === BASE - 1 || z === 0 || z === BASE - 1)) continue;

@@ -187,3 +187,6 @@ Battle Royale artık 96×96 (4 bölgenin birleşimi): 64 sandık, 16 araba, ~384
 BR artık 41 oyuncu (sen + 40 bot), en fazla 60.
 
 Serbest düşüş (paraşütsüz hızlı iniş) pozu: yüzüstü, bacaklar titrer.
+
+## Dev BR haritası
+BR artık 192x192 (4x4 bölge, 128 sandık, 36 araba, ~770 loot). Fırtına süreleri/yarıçapları ölçeklenir.

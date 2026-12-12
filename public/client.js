@@ -67,7 +67,7 @@ function buildMap(seed, theme, sc) {
   const tv = THEME_VIS[theme];
   applyVis(tv, true);
   if (mapMesh) { scene.remove(mapMesh); mapMesh.material.dispose(); mapMesh = null; }
-  M = VM.generate(seed, theme, sc === 2 ? 2 : 1);
+  M = VM.generate(seed, theme, sc >= 2 ? sc : 1);
   const list = [];
   for (let y = 0; y < M.H; y++) for (let z = 0; z < M.SIZE; z++) for (let x = 0; x < M.SIZE; x++) {
     const id = M.get(x, y, z); if (!id) continue;
