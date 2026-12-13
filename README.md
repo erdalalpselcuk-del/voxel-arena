@@ -193,3 +193,9 @@ BR artık 192x192 (4x4 bölge, 128 sandık, 36 araba, ~770 loot). Fırtına sür
 
 ## Uçaktan atlama
 BR başında herkes uçakta (harita üstünden geçer, ~40 sn). SPACE/F ile atla → serbest düşüş (yüzüstü) → 24 m altında paraşüt otomatik açılır (SPACE ile erken açılır). Uçak sonuna gelince otomatik atlanır; botlar rastgele yerde atlar. Uçakta ateş/hasar yok.
+
+## BR dengesi
+- BR haritası: açık arazi + 5 köy/kasaba bölgesi (loot/sandık %80-88 köylerde), sadece Yeşil Vadi/Çöl/Kar temaları.
+- Loot azaltıldı (150 silah, 90 eşya, 44 sandık, 18 araba).
+- Uçak yeniden tasarlandı; uçak/serbest düşüş/paraşüt sırasında 3. şahıs kamera, atlayış ileri ivmesi.
+- Silah modeli %32 küçüldü; sandık açma: sarsıntı, kıvılcım, ışık hüzmesi, yaylanan kapak.

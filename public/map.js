@@ -52,7 +52,7 @@
   }
 
   // Blok kimlikleri: 1 çimen/zemin, 2 sınır, 3 taş/beton, 4 tahta/sandık, 5 toprak/zemin2, 6 yaprak, 7 asfalt, 8 çatı, 9 tuğla
-  function generate(seed, theme, scale) {
+  function generate(seed, theme, scale, open) {
     scale = scale >= 2 ? Math.min(4, scale | 0) : 1; const SIZE = BASE * scale;
     theme = ((theme | 0) % THEMES.length + THEMES.length) % THEMES.length;
     const rnd = mulberry32(seed >>> 0);
@@ -73,10 +73,17 @@
     const column = (x, z, y0, y1, id) => { for (let y = y0; y <= y1; y++) set(x, y, z, id); };
     const topY = (x, z) => { for (let y = H - 1; y >= 0; y--) if (get(x, y, z)) return y; return 0; };
 
+    const towns = [];
     if (scale >= 2) {
-      // ---- büyük harita (BR): dört 48'lik bölge yan yana birleştirilir, iç duvarlar kaldırılır ----
-      for (let q = 0; q < scale * scale; q++) {
-        const sub = generate((seed * 5 + q * 977 + 13) >>> 0, theme, 1), ox = (q % scale) * BASE, oz = ((q / scale) | 0) * BASE;
+      // ---- büyük harita (BR): açık arazi + belirli bölgelerde kasaba/köy ----
+      const tr = mulberry32((seed * 7 + 3) >>> 0), nT = scale * scale, order = [];
+      for (let i = 0; i < nT; i++) order.push(i);
+      for (let i = nT - 1; i > 0; i--) { const j = Math.floor(tr() * (i + 1)); const t = order[i]; order[i] = order[j]; order[j] = t; }
+      const nTown = Math.max(3, Math.round(nT * 0.31)), townSet = new Set(order.slice(0, nTown)), ruinQ = order[nTown];
+      for (let q = 0; q < nT; q++) {
+        const isTown = townSet.has(q), ox = (q % scale) * BASE, oz = ((q / scale) | 0) * BASE;
+        const sub = generate((seed * 5 + q * 977 + 13) >>> 0, isTown ? (theme === 4 ? 4 : 3) : 0, 1, !isTown && q !== ruinQ);
+        if (isTown) towns.push({ x: ox + BASE / 2, z: oz + BASE / 2 });
         for (let y = 0; y < H; y++) for (let z = 0; z < BASE; z++) for (let x = 0; x < BASE; x++) {
           const id = sub.grid[(y * BASE + z) * BASE + x]; if (!id) continue;
           if (id === 2 && y >= 1 && (x === 0 || x === BASE - 1 || z === 0 || z === BASE - 1)) continue;
@@ -91,7 +98,9 @@
         const fx = (x / SIZE) * (L - 1), fz = (z / SIZE) * (L - 1), ix = Math.floor(fx), iz = Math.floor(fz);
         const tx = fx - ix, tz = fz - iz, sx = tx * tx * (3 - 2 * tx), sz = tz * tz * (3 - 2 * tz);
         const a = lat[ix][iz] * (1 - sx) + lat[ix + 1][iz] * sx, b = lat[ix][iz + 1] * (1 - sx) + lat[ix + 1][iz + 1] * sx;
-        return Math.round((a * (1 - sz) + b * sz) * 3.4);
+        const h0 = Math.round((a * (1 - sz) + b * sz) * 3.4);
+        if (!open) return h0;
+        const e = Math.min(1, Math.min(x, SIZE - 1 - x, z, SIZE - 1 - z) / 7); return Math.round(1 + (h0 - 1) * e);
       };
       for (let x = 0; x < SIZE; x++) for (let z = 0; z < SIZE; z++) {
         const h = hm(x, z);
@@ -99,9 +108,9 @@
         for (let y = 1; y <= h; y++) set(x, y, z, y === h ? 1 : 5);
       }
       // ağaçlar
-      for (let n = 0; n < 16; n++) {
+      for (let n = 0; n < (open ? 11 : 16); n++) {
         const x = rint(4, SIZE - 5), z = rint(4, SIZE - 5);
-        if (Math.abs(x - c) < 7 && Math.abs(z - c) < 7) continue;
+        if (!open && Math.abs(x - c) < 7 && Math.abs(z - c) < 7) continue;
         const base = topY(x, z), th = rint(3, 4);
         column(x, z, base + 1, base + th, 4);
         for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) for (let dy = 0; dy <= 2; dy++) {
@@ -116,6 +125,7 @@
         for (let x = x0; x < x0 + w; x++) for (let z = z0; z < z0 + d; z++) column(x, z, topY(x, z) + 1, topY(x, z) + h, 3);
       }
       // ortada harabe: halka duvar + kule + merdiven
+      if (!open) {
       let base = 0;
       for (let x = c - 5; x <= c + 5; x++) for (let z = c - 5; z <= c + 5; z++) base = Math.max(base, topY(x, z));
       for (let x = c - 5; x <= c + 5; x++) for (let z = c - 5; z <= c + 5; z++) column(x, z, 1, base, 5);
@@ -127,6 +137,7 @@
       for (let x = c - 2; x <= c + 2; x++) for (let z = c - 2; z <= c + 2; z++) column(x, z, base + 1, base + 5, 3);
       for (let s = 1; s <= 5; s++) for (let x = c - 2; x <= c + 2; x++) column(x, c + 2 + s, base + 1, base + 6 - s, 3);
       for (let x = c - 2; x <= c + 2; x++) for (let z = c - 2; z <= c + 2; z++) if (Math.max(Math.abs(x - c), Math.abs(z - c)) === 2) set(x, base + 6, z, 3);
+      }
     } else if (theme === 1 || theme === 5) {
       // ---- Çatılar: sokaklarla ayrılmış basamaklı binalar ----
       for (let x = 0; x < SIZE; x++) for (let z = 0; z < SIZE; z++) set(x, 0, z, 7);
@@ -344,7 +355,7 @@
       pickups.push({ x: s[0], y: s[1], z: s[2], kind: kinds[pickups.length] });
     }
 
-    return { SIZE, H, theme, name: THEMES[theme].name, get, raycast, solidBox, spawns, pickups, grid: g, topY };
+    return { towns, SIZE, H, theme, name: THEMES[theme].name, get, raycast, solidBox, spawns, pickups, grid: g, topY };
   }
 
   const api = { SIZE: BASE, H, WEAPONS, SLOTS, THEMES, generate, mulberry32 };

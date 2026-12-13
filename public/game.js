@@ -70,6 +70,7 @@
 
   G.newMap = function () {
     this.seed = (Math.floor(Math.random() * 0xffffff) | 1);
+    if (this.mode().br && [0, 3, 4].indexOf(this.themeIdx) < 0) this.themeIdx = [0, 3, 4][(this.brTi = (this.brTi || 0) + 1) % 3];
     this.map = VM.generate(this.seed, this.themeIdx, this.mode().br ? 4 : 1);
     this.tags.clear(); this.loot.clear(); this.projs.length = 0;
     this.pk = this.map.pickups.map((p) => ({ on: true, at: 0, kind: p.kind }));
@@ -333,20 +334,22 @@
     const now = Date.now(), S = this.map.SIZE, K = S / 48, start = [S / 2, S / 2, 36 * K];
     this.storm = { born: now, ph: 0, st: 'wait', t0: now, t1: now + BR_PH[0].wait * 1000 + (S > 48 ? 30000 : 0), from: start, nxt: this.brNext(start, BR_PH[0].r * K), lastDmg: now, lastPub: 0 };
     this.loot.clear();
-    const A = K <= 2 ? K * K : K * K * 0.5;
-    this.brLootFill(44 * A | 0, 36 * A | 0);
-    for (let i = 0; i < 16 * A; i++) this.brLootAt(this.spawn(), -1, 'chest');
-    this.cars = []; for (let i = 0; i < 5 * A - 4; i++) { const sp = this.spawn(); this.cars.push({ id: i + 1, p: [sp[0], sp[1], sp[2]], yaw: Math.random() * 6.28, drv: 0 }); }
+    const A = K <= 2 ? K * K : K * K * 0.5, big = K > 2, T = this.map.towns || [];
+    this.townSp = big && T.length ? this.map.spawns.filter((s) => T.some((t) => Math.hypot(s[0] - t.x, s[2] - t.z) < 28)) : null;
+    this.brLootFill(big ? 150 : 44 * A | 0, big ? 90 : 36 * A | 0);
+    for (let i = 0; i < (big ? 44 : 16 * A); i++) this.brLootAt(this.brPick(0.88), -1, 'chest');
+    this.cars = []; for (let i = 0; i < (big ? 18 : 5 * A - 4); i++) { const sp = this.spawn(); this.cars.push({ id: i + 1, p: [sp[0], sp[1], sp[2]], yaw: Math.random() * 6.28, drv: 0 }); }
   };
   G.brWeapon = function () {
     const r = Math.random(), tier = r < 0.58 ? 0 : r < 0.85 ? 1 : r < 0.97 ? 2 : 3, all = PRIMARY_OK.concat(HEAVY, PISTOLS.slice(1)), c = all.filter((w) => (RARITY[w] | 0) === tier);
     return (c.length ? c : all)[Math.floor(Math.random() * (c.length || all.length))];
   };
   G.brLootAt = function (pos, w, it) { const l = { id: this.nextLoot++, w: w == null ? -1 : w, it, p: [pos[0], pos[1], pos[2]], born: Date.now(), from: 0, cl: 0, n: '', h: 0 }; this.loot.set(l.id, l); return l; };
+  G.brPick = function (pTown) { const t = this.townSp; return t && t.length && Math.random() < pTown ? t[Math.floor(Math.random() * t.length)] : this.spawn(); };
   G.brLootFill = function (nw, ni) {
-    for (let i = 0; i < nw; i++) this.brLootAt(this.spawn(), this.brWeapon());
+    for (let i = 0; i < nw; i++) this.brLootAt(this.brPick(0.8), this.brWeapon());
     const its = ['band', 'band', 'band', 'med', 'med', 'vest', 'vest', 'vest2'];
-    for (let i = 0; i < ni; i++) this.brLootAt(this.spawn(), -1, its[Math.floor(Math.random() * its.length)]);
+    for (let i = 0; i < ni; i++) this.brLootAt(this.brPick(0.8), -1, its[Math.floor(Math.random() * its.length)]);
   };
   G.brSupply = function () { // hava desteği: bir sonraki alanın içine efsanevi sandık
     const n = this.storm.nxt, cand = this.map.spawns.filter((sp) => Math.hypot(sp[0] - n[0], sp[2] - n[1]) < Math.max(3, n[2] - 1)), sp = cand.length ? cand[Math.floor(Math.random() * cand.length)] : [n[0], this.map.topY(Math.floor(n[0]), Math.floor(n[1])) + 1, n[1]];
