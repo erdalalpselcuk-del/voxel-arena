@@ -549,13 +549,40 @@ const DOWNM = new Map(), SDROPS = [], MARKS = []; let MYCH = null, chHold = 0, R
 let ZONE = null, BRP = 0, zoneWall = null, zoneRing = null, zoneCur = null, brWarn = null;
 function zoneHide() { if (zoneWall) zoneWall.visible = false; if (zoneRing) zoneRing.visible = false; if (brWarn) brWarn.style.display = 'none'; zoneCur = null; }
 function clearBR() { for (const g of CARM.values()) scene.remove(g); CARM.clear(); CARL = []; me.car = null; for (const g of DOWNM.values()) scene.remove(g); DOWNM.clear(); for (const o of SDROPS) scene.remove(o.m); SDROPS.length = 0; for (const o of MARKS) scene.remove(o.m); MARKS.length = 0; specId = 0; if (specEl) specEl.style.display = 'none'; if (rvEl) rvEl.style.display = 'none'; me.down = false; }
+let PLANE = null, PLMESH = null;
+function setPlane(pl) {
+  PLANE = pl ? Object.assign({}, pl, { t0c: Date.now() - pl.el }) : null;
+  if (PLMESH) { scene.remove(PLMESH); PLMESH = null; }
+  if (PLANE) {
+    const g = new THREE.Group(), W = 0xf2f5f8, B = 0x3a7bd5, R = 0xd9362b;
+    g.add(box(3, 3, 14, W, 0, 0, 0), box(3.2, 3.2, 3, R, 0, 0, -7.5), box(18, 0.5, 3.4, B, 0, -0.3, 0.5), box(7, 0.4, 2, B, 0, 0.2, 6), box(0.4, 3, 2.2, B, 0, 2.4, 6), box(2.4, 0.9, 5, 0x9fd8ff, 0, 1.3, -3.5));
+    g.scale.setScalar(1.6); scene.add(g); PLMESH = g;
+  }
+}
+function planeAt() { const k = Math.min(1, Math.max(0, (Date.now() - PLANE.t0c) / PLANE.dur)); return [PLANE.x0 + (PLANE.x1 - PLANE.x0) * k, PLANE.alt, PLANE.z0 + (PLANE.z1 - PLANE.z0) * k, k]; }
+function planeTick() {
+  if (!PLANE || !PLMESH) return;
+  const pp = planeAt(); PLMESH.position.set(pp[0], pp[1], pp[2]); PLMESH.rotation.y = Math.atan2(-(PLANE.x1 - PLANE.x0), -(PLANE.z1 - PLANE.z0));
+  PLMESH.visible = pp[3] < 1 && !me.plane;
+}
+function doJump(fromServer) {
+  if (!me.plane) return;
+  me.plane = false; me.ff = true; me.drop = true; me.ffT = 0; me.onGround = false; me.vel.set(0, 0, 0); me.pitch = -0.7; me.prevSp = true;
+  if (!fromServer) send({ t: 'jump' });
+  showMsg('SERBEST DÜŞÜŞ<small>WASD yönlen · SPACE: paraşütü aç (otomatik açılır)</small>', 3000);
+}
+function planePhysics() {
+  const pp = planeAt(); me.pos.set(pp[0], pp[1], pp[2]); me.vel.set(0, 0, 0); me.kb.set(0, 0, 0); me.onGround = false;
+  if ((keys.Space || keys.KeyF) && Date.now() >= PLANE.t0c) doJump(false);
+}
 function brTick() {
   const now = performance.now();
+  planeTick();
   for (let i = SDROPS.length - 1; i >= 0; i--) if (now - SDROPS[i].t > 90000) { scene.remove(SDROPS[i].m); SDROPS.splice(i, 1); }
   for (let i = MARKS.length - 1; i >= 0; i--) if (now - MARKS[i].t > 7000) { scene.remove(MARKS[i].m); MARKS.splice(i, 1); }
   if (!rvEl) { rvEl = document.createElement('div'); rvEl.style.cssText = 'position:fixed;left:50%;bottom:26%;transform:translateX(-50%);z-index:6;font:700 16px var(--hud);color:#fff;background:rgba(0,0,0,.6);padding:6px 14px;border:2px solid #4dff88;display:none;pointer-events:none;text-align:center'; document.body.appendChild(rvEl); }
   if (!specEl) { specEl = document.createElement('div'); specEl.style.cssText = 'position:fixed;left:50%;bottom:9%;transform:translateX(-50%);z-index:6;font:700 15px var(--hud);color:#fff;background:rgba(0,0,0,.55);padding:6px 14px;display:none;text-align:center'; document.body.appendChild(specEl); }
-  if (!me.drop) { const mg = $('msg'); if (mg && mg.style.display !== 'none' && /^PARAŞÜT/.test(mg.textContent)) showMsg('', 0); }
+  if (!me.drop && !me.plane) { const mg = $('msg'); if (mg && mg.style.display !== 'none' && /^(PARAŞÜT|SERBEST)/.test(mg.textContent)) showMsg('', 0); }
   for (const o of [...lootMeshes.values()]) { const u = o.userData; if (u.opening) { const k = Math.min(1, (now - u.opening) / 280); if (u.lid) u.lid.rotation.x = -k * 1.9; if (now - u.opening > 900) removeLoot(u.id); } }
   const mine = players.get(myId); let near = null;
   if (me.alive && mine && (MODE === 'brd' || MODE === 'brs')) for (const p of players.values()) if (p.dn && p.sq === mine.sq && Math.hypot(p.p[0] - me.pos.x, p.p[2] - me.pos.z) < 3.2) near = p;
@@ -743,7 +770,7 @@ function onMsg(m) {
       players.clear(); clearAvatars();
       m.players.forEach((p) => { players.set(p.id, p); if (p.id !== myId) ensureAvatar(p); });
       m.tags.forEach(addTag); (m.loot || []).forEach(addLoot);
-      me.pos.set(...m.p); me.vel.set(0, 0, 0); me.kb.set(0, 0, 0); me.alive = true; me.yaw = 0; me.pitch = 0; me.drop = BRM() && m.p[1] > 8; if (me.drop) { me.onGround = false; showMsg('PARAŞÜT<small>WASD ile yönlen, yere inince savaş başlar</small>', 2500); }
+      me.pos.set(...m.p); me.vel.set(0, 0, 0); me.kb.set(0, 0, 0); me.alive = true; me.yaw = 0; me.pitch = 0; me.drop = BRM() && m.p[1] > 8; me.ff = false; setPlane(BRM() ? m.pl : null); me.plane = BRM() && !!PLANE && m.p[1] > 40; if (me.plane) { me.drop = false; me.onGround = false; showMsg('UÇAKTASIN<small>SPACE: atla · rotada istediğin yerde atlayabilirsin</small>', 5000); } else if (me.drop) { me.onGround = false; showMsg('PARAŞÜT<small>WASD ile yönlen, yere inince savaş başlar</small>', 2500); }
       resetLoadout(m);
       startPlaying();
       setTimeout(() => { if (me.alive) startShield(3500); }, 300);
@@ -782,6 +809,7 @@ function onMsg(m) {
     case 'boom': explosion(new THREE.Vector3(...m.p), m.r); break;
     case 'push': me.kb.x += m.v[0]; me.kb.z += m.v[2]; me.vel.y = Math.max(me.vel.y, m.v[1]); me.onGround = false; break;
     case 'shield': { const el = $('pnote'); if (el && paused) el.innerHTML += ' <b style="color:#8be07a">Kalkan aktif!</b>'; break; }
+    case 'jumped': doJump(true); break;
     case 'correct': me.pos.set(...m.p); me.vel.set(0, 0, 0); break;
     case 'ckdead': { const c = chickenMeshes.get(m.id); burst(new THREE.Vector3(...m.p).setY(m.p[1] + 0.4), 0xffffff, 10, 5, 0.12, 1.0, 5); sfx.bok(); if (c) c.visible = false; break; }
     case 'flag': onFlagMsg(m); break;
@@ -812,7 +840,7 @@ function onMsg(m) {
       MS = { kills: 0, deaths: 0, heads: 0 }; hideResults();
       applyRound(m); showMsg('', 0);
       clearAvatars();
-      for (const p of m.players) { players.set(p.id, p); if (p.id !== myId) ensureAvatar(p); if (p.id === myId) { me.pos.set(...p.p); me.vel.set(0, 0, 0); me.kb.set(0, 0, 0); me.alive = true; resetLoadout(p); if (BRM()) { me.drop = true; me.onGround = false; showMsg('PARAŞÜT<small>WASD ile yönlen, yere inince savaş başlar</small>', 2500); } } }
+      for (const p of m.players) { players.set(p.id, p); if (p.id !== myId) ensureAvatar(p); if (p.id === myId) { me.pos.set(...p.p); me.vel.set(0, 0, 0); me.kb.set(0, 0, 0); me.alive = true; resetLoadout(p); if (BRM()) { setPlane(m.pl); me.ff = false; me.plane = !!PLANE; me.drop = !PLANE; me.onGround = false; showMsg(PLANE ? 'UÇAKTASIN<small>SPACE: atla · rotada istediğin yerde atlayabilirsin</small>' : 'PARAŞÜT<small>WASD ile yönlen, yere inince savaş başlar</small>', 4000); } } }
       if (!locked && document.body.classList.contains('playing')) { paused = true; document.body.classList.add('paused'); syncPauseUi(); }
       break;
   }
@@ -860,7 +888,7 @@ function onSnap(m) {
       if (me.alive && !p.alive) { me.alive = false; me.vel.set(0, 0, 0); setZoom(false); const k = killerInfo; if (BRM()) showMsg(`ELENDİN &middot; #${BRP || '?'}<small>${k && !k.self ? esc(k.name) + ' seni vurdu' : 'Fırtına seni yakaladı'} &middot; tur bitince yeni maç başlar</small>`, 0); else showMsg(k && !k.self ? `${esc(k.name)} seni vurdu<small>${esc(weaponName(k.w))} &middot; ${MODE === 'zom' ? 'sonraki dalgada canlanacaksın' : '3 sn içinde yeniden doğacaksın'}</small>` : `Öldün<small>${MODE === 'zom' ? 'sonraki dalgada canlanacaksın' : '3 sn içinde yeniden doğacaksın'}</small>`, 0); }
       me.hp = p.hp; me.armor = p.ar;
     } else {
-      const a = ensureAvatar(p); a.target.set(...p.p); a.yaw = p.yaw; a.head.rotation.x = -p.pitch * 0.8; a.group.visible = p.alive; a.cr = !!p.cr; a.dn = !!p.dn; a.ch = !!p.ch; if (a.hp != null && p.hp < a.hp - 0.5 && p.alive) { a.hurt = 1; burst(new THREE.Vector3(p.p[0], p.p[1] + 1.2, p.p[2]), 0xe02020, 5, 2.2, 0.09, 0.5, 4); } a.hp = p.hp;
+      const a = ensureAvatar(p); a.target.set(...p.p); a.yaw = p.yaw; a.head.rotation.x = -p.pitch * 0.8; a.group.visible = p.alive && !p.pl; a.cr = !!p.cr; a.dn = !!p.dn; a.ch = !!p.ch; if (a.hp != null && p.hp < a.hp - 0.5 && p.alive) { a.hurt = 1; burst(new THREE.Vector3(p.p[0], p.p[1] + 1.2, p.p[2]), 0xe02020, 5, 2.2, 0.09, 0.5, 4); } a.hp = p.hp;
       if (a.gunIdx !== p.w || a.gunCl !== (p.cl | 0)) { a.gun.clear(); a.gun.add(makeGun(p.w, null, p.cl)); a.gunIdx = p.w; a.gunCl = p.cl | 0; }
     }
   }
@@ -1053,6 +1081,7 @@ setInterval(() => {
 }, 250);
 addEventListener('pointerdown', () => { if (specId && !roundOver) specNext(); });
 function physics(dt) {
+  if (me.plane) { if (!me.alive) me.plane = false; else { planePhysics(); return; } }
   if (me.car) { if (!me.alive) { me.car = null; } else { carPhysics(dt); return; } }
   const want = !!(keys.ControlLeft || keys.KeyC || tj.crouch) && me.alive;
   if (want && !me.crouch) me.crouch = true;
@@ -1069,11 +1098,11 @@ function physics(dt) {
   }
   me.sprinting = sprint && me.onGround;
   if (me.dashT > 0) { me.dashT -= dt; ix = me.dashDir.x * 17; iz = me.dashDir.z * 17; }
-  if (me.drop) { ix *= 1.7; iz *= 1.7; }
+  if (me.drop) { const dm = me.ff ? 2.3 : 1.7; ix *= dm; iz *= dm; }
   me.vel.x = ix; me.vel.z = iz;
   me.kb.multiplyScalar(Math.max(0, 1 - dt * (me.onGround ? 7 : 1.4)));
   me.vel.y = Math.max(-45, me.vel.y - 24 * dt);
-  if (me.drop) { if (me.onGround || !me.alive) me.drop = false; else me.vel.y = Math.max(me.vel.y, -3.6); }
+  if (me.drop) { if (me.onGround || !me.alive) { me.drop = false; me.ff = false; } else if (me.ff) { me.ffT = (me.ffT || 0) + dt; me.vel.y = Math.max(me.vel.y, -24); const spd = !!keys.Space; if (me.pos.y < 24 || (spd && !me.prevSp && me.ffT > 0.6)) { me.ff = false; send({ t: 'chute' }); } me.prevSp = spd; } else me.vel.y = Math.max(me.vel.y, -3.6); }
   const h = me.crouch ? 1.2 : 1.8;
   const mvx = (me.vel.x + me.kb.x) * dt, mvz = (me.vel.z + me.kb.z) * dt;
   if (!M.solidBox(me.pos.x + mvx, me.pos.y, me.pos.z, RAD, h)) me.pos.x += mvx; else me.kb.x = 0;
@@ -1140,7 +1169,7 @@ function frame(now) {
   const bobY = alive && me.onGround ? Math.sin(me.bob * 2) * 0.012 * Math.min(1, hv / 5) : 0;
   shake = Math.max(0, shake - dt * 2.2); me.dip = Math.max(0, (me.dip || 0) - dt * 2.4); me.jumpK = Math.max(0, (me.jumpK || 0) - dt * 3.5); me.hurtT = Math.max(0, (me.hurtT || 0) - dt * 3);
   { const rin = Math.max(-1, Math.min(1, (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + tj.x)); me.rollS = (me.rollS || 0) + ((-rin * 0.022 * (me.onGround ? 1 : 0.4) - (me.rollS || 0)) * Math.min(1, dt * 8)); }
-  if (me.drop && alive) { me.chK = Math.min(1, (me.chK || 0) + dt / 0.5); if (!MYCH) { MYCH = chuteMesh(); scene.add(MYCH); } MYCH.visible = true; const e = 1 - Math.pow(1 - me.chK, 3); MYCH.scale.setScalar(Math.max(0.05, e)); MYCH.position.set(me.pos.x, me.pos.y + me.eye + 1.5 + e * 0.9, me.pos.z); MYCH.rotation.set(0, me.yaw, Math.sin(now / 700) * 0.08); } else { me.chK = 0; if (MYCH) MYCH.visible = false; }
+  if (me.drop && !me.ff && alive) { me.chK = Math.min(1, (me.chK || 0) + dt / 0.5); if (!MYCH) { MYCH = chuteMesh(); scene.add(MYCH); } MYCH.visible = true; const e = 1 - Math.pow(1 - me.chK, 3); MYCH.scale.setScalar(Math.max(0.05, e)); MYCH.position.set(me.pos.x, me.pos.y + me.eye + 1.5 + e * 0.9, me.pos.z); MYCH.rotation.set(0, me.yaw, Math.sin(now / 700) * 0.08); } else { me.chK = 0; if (MYCH) MYCH.visible = false; }
   if (me.car) { const h = me.car.h; camera.position.set(me.pos.x + Math.sin(h) * 6.8, me.pos.y + 3.4, me.pos.z + Math.cos(h) * 6.8); camera.rotation.set(-0.26, h, 0); renderer.render(scene, camera); return; }
   if (specId && players.get(specId)) { const sp = players.get(specId), sa = avatars.get(specId), pp = sa ? sa.group.position : null, bx = pp ? pp.x : sp.p[0], by = pp ? pp.y : sp.p[1], bz = pp ? pp.z : sp.p[2]; camera.position.set(bx + Math.sin(sp.yaw) * 3.2, by + 2.1, bz + Math.cos(sp.yaw) * 3.2); camera.rotation.set(-0.18, sp.yaw, 0); renderer.render(scene, camera); return; }
   camera.position.set(me.pos.x + (Math.random() - 0.5) * shake * 0.25, me.pos.y + (alive ? me.eye : 0.35) - me.dip + bobY + (Math.random() - 0.5) * shake * 0.25, me.pos.z + (Math.random() - 0.5) * shake * 0.25);

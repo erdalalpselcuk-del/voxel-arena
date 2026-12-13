@@ -155,11 +155,11 @@
   };
 
   G.pub = function (p) {
-    return { id: p.id, name: p.name, p: p.pos.map((v) => +v.toFixed(2)), yaw: +p.yaw.toFixed(3), pitch: +p.pitch.toFixed(3), hp: Math.round(p.hp), ar: Math.round(p.armor), alive: p.alive, dn: p.down ? 1 : 0, sq: p.sq | 0, car: p.car | 0, ch: p.chute ? 1 : 0, w: p.w, score: p.score, kills: p.kills, deaths: p.deaths, c: p.color, tm: p.team | 0, hat: p.hat, sk: p.skin, bk: p.back, cr: p.crouch ? 1 : 0, bot: p.human ? 0 : 1, cl: p.cl | 0, z: p.z === 't' ? 2 : p.z ? 1 : 0 };
+    return { id: p.id, name: p.name, p: p.pos.map((v) => +v.toFixed(2)), yaw: +p.yaw.toFixed(3), pitch: +p.pitch.toFixed(3), hp: Math.round(p.hp), ar: Math.round(p.armor), alive: p.alive, dn: p.down ? 1 : 0, sq: p.sq | 0, car: p.car | 0, ch: p.chute ? 1 : 0, ff: p.ff ? 1 : 0, pl: p.plane ? 1 : 0, w: p.w, score: p.score, kills: p.kills, deaths: p.deaths, c: p.color, tm: p.team | 0, hat: p.hat, sk: p.skin, bk: p.back, cr: p.crouch ? 1 : 0, bot: p.human ? 0 : 1, cl: p.cl | 0, z: p.z === 't' ? 2 : p.z ? 1 : 0 };
   };
 
   G.initMsg = function (p) {
-    return { t: 'init', id: p.id, sc: this.map.SIZE / 48, seed: this.seed, theme: this.themeIdx, mode: this.modeKey, win: this.mode().win, label: this.mode().label, ts: this.tscore, fl: this.flagsPub(), zw: this.zwPub(), p: p.pos, hp: p.hp, owned: p.owned, gren: p.gren, w: p.w,
+    return { t: 'init', id: p.id, sc: this.map.SIZE / 48, pl: this.planePub(), seed: this.seed, theme: this.themeIdx, mode: this.modeKey, win: this.mode().win, label: this.mode().label, ts: this.tscore, fl: this.flagsPub(), zw: this.zwPub(), p: p.pos, hp: p.hp, owned: p.owned, gren: p.gren, w: p.w,
       players: [...this.players.values()].filter((q) => q.joined).map((q) => this.pub(q)),
       tags: [...this.tags.values()].map((g) => ({ id: g.id, p: g.p, owner: g.owner })),
       loot: [...this.loot.values()].map(lootPub),
@@ -181,7 +181,7 @@
     this.loadout(p);
     if (this.mode().br && human && this.storm && !this.rdy && Date.now() - this.storm.born > 20000) { p.alive = false; p.late = true; p.place = [...this.players.values()].filter((q) => q.alive).length + 1; }
     this.players.set(p.id, p);
-    if (this.mode().br) { this.brAssign(); if (!p.late) { p.pos[1] = VM.H - 1; p.chute = true; p.shieldUntil = Date.now() + 9000; } }
+    if (this.mode().br) { this.brAssign(); if (!p.late) this.brBoard(p); }
     if (human) this.send(p.id, this.initMsg(p));
     if (p.late) setTimeout(() => this.send(p.id, { t: 'br', late: 1, place: p.place, al: this.brAlive() }), 600);
     this.broadcast({ t: 'join', player: this.pub(p) }, human ? p.id : 0);
@@ -306,8 +306,8 @@
       if (prevMode === 'zom' || this.modeKey === 'zom') { let i = 0; for (const p of this.players.values()) p.team = this.modeKey === 'zom' ? (p.human ? 0 : 1) : i++ % 2; this.balanceBots(); }
       this.roundOver = false; this.tscore = [0, 0];
       for (const p of this.players.values()) { p.score = 0; p.kills = 0; p.deaths = 0; p.pos = this.spawnFor(p); p.hp = 100; p.armor = 0; p.alive = true; p.vy = 0; p.place = 0; p.late = false; p.down = false; this.loadout(p); }
-      if (this.mode().br) { this.brAssign(); for (const p of this.players.values()) { p.pos[1] = VM.H - 1; p.chute = true; p.shieldUntil = Date.now() + 9000; } this.brN = this.brUnits(); }
-      this.broadcast({ t: 'newround', sc: this.map.SIZE / 48, seed: this.seed, theme: this.themeIdx, mode: this.modeKey, win: this.mode().win, label: this.mode().label, ts: this.tscore, fl: this.flagsPub(), zw: this.zwPub(),
+      if (this.mode().br) { this.brAssign(); this.plane = null; for (const p of this.players.values()) this.brBoard(p); this.brN = this.brUnits(); }
+      this.broadcast({ t: 'newround', sc: this.map.SIZE / 48, pl: this.planePub(), seed: this.seed, theme: this.themeIdx, mode: this.modeKey, win: this.mode().win, label: this.mode().label, ts: this.tscore, fl: this.flagsPub(), zw: this.zwPub(),
         loot: [...this.loot.values()].map(lootPub), players: [...this.players.values()].map((p) => Object.assign(this.pub(p), { owned: p.owned, gren: p.gren })), pk: this.pk.map((k) => (k.on ? 1 : 0)) });
   };
 
@@ -331,7 +331,7 @@
     this.cars = [];
     if (!this.mode().br) { this.storm = null; return; }
     const now = Date.now(), S = this.map.SIZE, K = S / 48, start = [S / 2, S / 2, 36 * K];
-    this.storm = { born: now, ph: 0, st: 'wait', t0: now, t1: now + BR_PH[0].wait * 1000, from: start, nxt: this.brNext(start, BR_PH[0].r * K), lastDmg: now, lastPub: 0 };
+    this.storm = { born: now, ph: 0, st: 'wait', t0: now, t1: now + BR_PH[0].wait * 1000 + (S > 48 ? 30000 : 0), from: start, nxt: this.brNext(start, BR_PH[0].r * K), lastDmg: now, lastPub: 0 };
     this.loot.clear();
     const A = K <= 2 ? K * K : K * K * 0.5;
     this.brLootFill(44 * A | 0, 36 * A | 0);
@@ -374,8 +374,34 @@
     if (s.st === 'shrink') { const k = Math.min(1, Math.max(0, (now - s.t0) / (s.t1 - s.t0))); return [s.from[0] + (s.nxt[0] - s.from[0]) * k, s.from[1] + (s.nxt[1] - s.from[1]) * k, s.from[2] + (s.nxt[2] - s.from[2]) * k]; }
     return s.from;
   };
+  G.brPlane = function () {
+    if (!this.plane) {
+      const S = this.map.SIZE, a = Math.random() * Math.PI * 2, c = S / 2, L = S * 0.55, dx = Math.cos(a), dz = Math.sin(a);
+      this.plane = { x0: c - dx * L, z0: c - dz * L, x1: c + dx * L, z1: c + dz * L, t0: Date.now() + 5000, dur: S > 48 ? 40000 : 12000, alt: S > 48 ? 80 : 30 };
+    }
+    return this.plane;
+  };
+  G.planePos = function (now) { const pl = this.brPlane(), k = Math.min(1, Math.max(0, (now - pl.t0) / pl.dur)); return [pl.x0 + (pl.x1 - pl.x0) * k, pl.alt, pl.z0 + (pl.z1 - pl.z0) * k, k]; };
+  G.planePub = function () { if (!this.mode().br) return null; const pl = this.brPlane(); return { x0: pl.x0, z0: pl.z0, x1: pl.x1, z1: pl.z1, dur: pl.dur, alt: pl.alt, el: Date.now() - pl.t0 }; };
+  G.brBoard = function (p) {
+    const pl = this.brPlane(), pp = this.planePos(Date.now());
+    p.pos = [pp[0], pp[1], pp[2]]; p.plane = true; p.ff = false; p.chute = false; p.vy = 0;
+    p.shieldUntil = pl.t0 + pl.dur + 9000; p.jumpAt = pl.t0 + pl.dur * (0.12 + Math.random() * 0.8);
+  };
+  G.brJump = function (p) {
+    p.plane = false; p.ff = true; p.vy = 0; p.shieldUntil = Date.now() + 7000;
+    if (p.human) this.send(p.id, { t: 'jumped' });
+    else { const sp = this.map.spawns[Math.floor(Math.random() * this.map.spawns.length)] || [this.map.SIZE / 2, 1, this.map.SIZE / 2]; p.dg = [sp[0], sp[1], sp[2]]; }
+  };
   G.brStep = function (now) {
-    if (this.mode().br) for (const q of this.players.values()) if (q.chute && (!q.alive || this.map.solidBox(q.pos[0], q.pos[1] - 0.05, q.pos[2]))) q.chute = false;
+    if (this.mode().br && this.plane && !this.roundOver) {
+      const pp = this.planePos(now), pl = this.plane;
+      for (const q of this.players.values()) {
+        if (q.plane) { if (!q.alive) { q.plane = false; continue; } q.pos = [pp[0], pp[1], pp[2]]; q.vy = 0; if (now >= pl.t0 && (pp[3] >= 0.98 || (!q.human && now >= q.jumpAt))) this.brJump(q); }
+        else if (q.ff) { if (!q.alive) q.ff = false; else if (q.pos[1] < 24) { q.ff = false; q.chute = true; } }
+      }
+    }
+    if (this.mode().br) for (const q of this.players.values()) if ((q.chute || q.ff) && (!q.alive || this.map.solidBox(q.pos[0], q.pos[1] - 0.05, q.pos[2]))) { q.chute = false; q.ff = false; }
     const s = this.storm; if (!this.mode().br || !s || this.roundOver || this.rdy) return;
     if (s.ph === 0 && s.st === 'wait') this.brN = Math.max(this.brN, this.players.size);
     if (s.st === 'wait' && now >= s.t1) { s.st = 'shrink'; s.t0 = now; s.t1 = now + BR_PH[s.ph].shrink * (this.map.SIZE > 48 ? 1 + this.map.SIZE / 192 : 1) * 1000; this.broadcast({ t: 'chat', id: 0, name: 'FIRTINA', text: 'Alan daralıyor!' }); this.brSupply(); }
@@ -584,7 +610,7 @@
   };
 
   G.fire = function (p, wi, o, ds) {
-    if (!p.alive || this.roundOver || p.car) return;
+    if (!p.alive || this.roundOver || p.car || p.plane || p.ff) return;
     const W = WP[wi];
     if (!W || p.owned.indexOf(wi) < 0) return;
     const now = Date.now();
@@ -704,10 +730,13 @@
         for (const q of this.players.values()) if (q.human && q.sq === p.sq) this.send(q.id, { t: 'mark', from: p.id, p: pt });
         break;
       }
+      case 'jump': if (p.plane && p.alive && this.plane && Date.now() >= this.plane.t0) this.brJump(p); break;
+      case 'chute': if (p.ff && p.alive) { p.ff = false; p.chute = true; } break;
       case 'ready': if (this.rdy) { p.ready = true; this.rdyCheck(); } break;
       case 'state': {
         if (!p.alive || this.roundOver) break;
-        const np = [clamp(msg.p && msg.p[0], -5, this.map.SIZE + 5, p.pos[0]), clamp(msg.p && msg.p[1], -5, VM.H + 5, p.pos[1]), clamp(msg.p && msg.p[2], -5, this.map.SIZE + 5, p.pos[2])];
+        const np = [clamp(msg.p && msg.p[0], -5, this.map.SIZE + 5, p.pos[0]), clamp(msg.p && msg.p[1], -5, this.mode().br ? 110 : VM.H + 5, p.pos[1]), clamp(msg.p && msg.p[2], -5, this.map.SIZE + 5, p.pos[2])];
+        if (p.plane) { p.lastT = Date.now(); p.yaw = clamp(msg.yaw, -1000, 1000, p.yaw); p.pitch = clamp(msg.pitch, -1.6, 1.6, p.pitch); break; }
         const nowT = Date.now(), dtS = Math.min(1, (nowT - p.lastT) / 1000), limit = 24 * dtS + 2;
         const sp0 = p.pos.slice();
         if (p.lastT === 0 || Math.hypot(np[0] - p.pos[0], np[2] - p.pos[2]) <= limit) p.pos = np;
@@ -797,7 +826,7 @@
 
   // ---------- adım ----------
   G.botStep = function (b, dt) {
-    if (!b.alive || this.roundOver) return;
+    if (!b.alive || this.roundOver || b.plane) return;
     const map = this.map;
     const eye = [b.pos[0], b.pos[1] + 1.6, b.pos[2]];
     let tgt = null, td = 45;
@@ -866,6 +895,7 @@
       let dyaw = Math.atan2(-(gx - b.pos[0]), -(gz - b.pos[2])) - b.yaw; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
       b.yaw += dyaw * Math.min(1, dt * 5); b.pitch *= 0.9;
     }
+    if ((b.ff || b.chute) && b.dg && b.pos[1] > 2.5) { gx = b.dg[0]; gz = b.dg[2]; speed = b.ff ? 12 : 8.5; }
     const mx = gx - b.pos[0], mz = gz - b.pos[2], ml = Math.hypot(mx, mz) || 1;
     const nx = b.pos[0] + (mx / ml) * speed * dt, nz = b.pos[2] + (mz / ml) * speed * dt;
     let blocked = false;
@@ -873,7 +903,7 @@
     if (!map.solidBox(b.pos[0], b.pos[1], nz)) b.pos[2] = nz; else blocked = true;
     const onGround = map.solidBox(b.pos[0], b.pos[1] - 0.05, b.pos[2]);
     if (blocked && onGround) b.vy = 8.2;
-    b.vy = Math.max(-40, b.vy - 24 * dt); if (b.chute) b.vy = Math.max(b.vy, -3.6);
+    b.vy = Math.max(-40, b.vy - 24 * dt); if (b.ff) b.vy = Math.max(b.vy, -24); else if (b.chute) b.vy = Math.max(b.vy, -3.6);
     const ny = b.pos[1] + b.vy * dt;
     if (!map.solidBox(b.pos[0], ny, b.pos[2])) b.pos[1] = ny; else { if (b.vy < 0) b.pos[1] = Math.floor(ny) + 1; b.vy = 0; }
     if (b.pos[1] < -20) b.pos = this.spawn();

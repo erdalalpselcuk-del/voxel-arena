@@ -190,3 +190,6 @@ Serbest düşüş (paraşütsüz hızlı iniş) pozu: yüzüstü, bacaklar titre
 
 ## Dev BR haritası
 BR artık 192x192 (4x4 bölge, 128 sandık, 36 araba, ~770 loot). Fırtına süreleri/yarıçapları ölçeklenir.
+
+## Uçaktan atlama
+BR başında herkes uçakta (harita üstünden geçer, ~40 sn). SPACE/F ile atla → serbest düşüş (yüzüstü) → 24 m altında paraşüt otomatik açılır (SPACE ile erken açılır). Uçak sonuna gelince otomatik atlanır; botlar rastgele yerde atlar. Uçakta ateş/hasar yok.
