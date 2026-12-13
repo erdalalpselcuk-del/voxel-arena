@@ -52,7 +52,8 @@
   }
 
   // Blok kimlikleri: 1 çimen/zemin, 2 sınır, 3 taş/beton, 4 tahta/sandık, 5 toprak/zemin2, 6 yaprak, 7 asfalt, 8 çatı, 9 tuğla
-  function generate(seed, theme, scale, open) {
+  function generate(seed, theme, scale, mode) {
+    const open = mode === 'open', lite = !!mode;
     scale = scale >= 2 ? Math.min(4, scale | 0) : 1; const SIZE = BASE * scale;
     theme = ((theme | 0) % THEMES.length + THEMES.length) % THEMES.length;
     const rnd = mulberry32(seed >>> 0);
@@ -82,7 +83,7 @@
       const nTown = Math.max(3, Math.round(nT * 0.31)), townSet = new Set(order.slice(0, nTown)), ruinQ = order[nTown];
       for (let q = 0; q < nT; q++) {
         const isTown = townSet.has(q), ox = (q % scale) * BASE, oz = ((q / scale) | 0) * BASE;
-        const sub = generate((seed * 5 + q * 977 + 13) >>> 0, isTown ? (theme === 4 ? 4 : 3) : 0, 1, !isTown && q !== ruinQ);
+        const sub = generate((seed * 5 + q * 977 + 13) >>> 0, isTown ? (theme === 4 ? 4 : 3) : 0, 1, isTown ? 'town' : q === ruinQ ? 'ruin' : 'open');
         if (isTown) towns.push({ x: ox + BASE / 2, z: oz + BASE / 2 });
         for (let y = 0; y < H; y++) for (let z = 0; z < BASE; z++) for (let x = 0; x < BASE; x++) {
           const id = sub.grid[(y * BASE + z) * BASE + x]; if (!id) continue;
@@ -92,13 +93,13 @@
       }
     } else if (theme === 0) {
       // ---- Yeşil Vadi: tepeler, ağaçlar, kayalar, ortada harabe kule ----
-      const L = 9, lat = [];
+      const L = lite ? 4 : 9, lat = [];
       for (let i = 0; i <= L; i++) { lat.push([]); for (let j = 0; j <= L; j++) lat[i].push(rnd()); }
       const hm = (x, z) => {
         const fx = (x / SIZE) * (L - 1), fz = (z / SIZE) * (L - 1), ix = Math.floor(fx), iz = Math.floor(fz);
         const tx = fx - ix, tz = fz - iz, sx = tx * tx * (3 - 2 * tx), sz = tz * tz * (3 - 2 * tz);
         const a = lat[ix][iz] * (1 - sx) + lat[ix + 1][iz] * sx, b = lat[ix][iz + 1] * (1 - sx) + lat[ix + 1][iz + 1] * sx;
-        const h0 = Math.round((a * (1 - sz) + b * sz) * 3.4);
+        const h0 = Math.round((a * (1 - sz) + b * sz) * (lite ? 1.9 : 3.4));
         if (!open) return h0;
         const e = Math.min(1, Math.min(x, SIZE - 1 - x, z, SIZE - 1 - z) / 7); return Math.round(1 + (h0 - 1) * e);
       };
@@ -108,7 +109,7 @@
         for (let y = 1; y <= h; y++) set(x, y, z, y === h ? 1 : 5);
       }
       // ağaçlar
-      for (let n = 0; n < (open ? 11 : 16); n++) {
+      for (let n = 0; n < (open ? 4 : lite ? 6 : 16); n++) {
         const x = rint(4, SIZE - 5), z = rint(4, SIZE - 5);
         if (!open && Math.abs(x - c) < 7 && Math.abs(z - c) < 7) continue;
         const base = topY(x, z), th = rint(3, 4);
@@ -119,7 +120,7 @@
         }
       }
       // kayalar
-      for (let n = 0; n < 14; n++) {
+      for (let n = 0; n < (open ? 3 : lite ? 5 : 14); n++) {
         const w = rint(1, 3), d = rint(1, 3), h = rint(1, 2), x0 = rint(3, SIZE - 6), z0 = rint(3, SIZE - 6);
         if (Math.abs(x0 - c) < 8 && Math.abs(z0 - c) < 8) continue;
         for (let x = x0; x < x0 + w; x++) for (let z = z0; z < z0 + d; z++) column(x, z, topY(x, z) + 1, topY(x, z) + h, 3);
@@ -210,13 +211,13 @@
       }
     } else {
       // ---- Çöl Kasabası: kum tepeleri, kerpiç evler, minareler, palmiyeler ----
-      const L = 7, lat = [];
+      const L = mode === 'town' ? 4 : 7, lat = [];
       for (let i = 0; i <= L; i++) { lat.push([]); for (let j = 0; j <= L; j++) lat[i].push(rnd()); }
       const dune = (x, z) => {
         const fx = (x / SIZE) * (L - 1), fz = (z / SIZE) * (L - 1), ix = Math.floor(fx), iz = Math.floor(fz);
         const tx = fx - ix, tz = fz - iz, sx = tx * tx * (3 - 2 * tx), sz = tz * tz * (3 - 2 * tz);
         const a = lat[ix][iz] * (1 - sx) + lat[ix + 1][iz] * sx, b = lat[ix][iz + 1] * (1 - sx) + lat[ix + 1][iz + 1] * sx;
-        return Math.round((a * (1 - sz) + b * sz) * 2);
+        return Math.round((a * (1 - sz) + b * sz) * (mode === 'town' ? 1.2 : 2));
       };
       for (let x = 0; x < SIZE; x++) for (let z = 0; z < SIZE; z++) { const h = dune(x, z); set(x, 0, z, 1); for (let y = 1; y <= h; y++) set(x, y, z, y === h ? 1 : 5); }
       const pads = [];

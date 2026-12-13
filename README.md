@@ -199,3 +199,5 @@ BR başında herkes uçakta (harita üstünden geçer, ~40 sn). SPACE/F ile atla
 - Loot azaltıldı (150 silah, 90 eşya, 44 sandık, 18 araba).
 - Uçak yeniden tasarlandı; uçak/serbest düşüş/paraşüt sırasında 3. şahıs kamera, atlayış ileri ivmesi.
 - Silah modeli %32 küçüldü; sandık açma: sarsıntı, kıvılcım, ışık hüzmesi, yaylanan kapak.
+
+BR arazisi sadeleştirildi: düz/yumuşak zemin, çok az ağaç ve kaya.
