@@ -402,6 +402,7 @@
       for (const q of this.players.values()) {
         if (q.plane) { if (!q.alive) { q.plane = false; continue; } q.pos = [pp[0], pp[1], pp[2]]; q.vy = 0; if (now >= pl.t0 && (pp[3] >= 0.98 || (!q.human && now >= q.jumpAt))) this.brJump(q); }
         else if (q.ff) { if (!q.alive) q.ff = false; else if (q.pos[1] < 24) { q.ff = false; q.chute = true; } }
+        if (q.alive && !q.plane && !q.ff && !q.car && q.pos[1] < 3 && this.map.get(q.pos[0], q.pos[1] - 0.3, q.pos[2]) === 10 && (!q.dwT || now - q.dwT > 1000)) { q.dwT = now; this.damage(q, 9, null, -2, null, false); }
       }
     }
     if (this.mode().br) for (const q of this.players.values()) if ((q.chute || q.ff) && (!q.alive || this.map.solidBox(q.pos[0], q.pos[1] - 0.05, q.pos[2]))) { q.chute = false; q.ff = false; }

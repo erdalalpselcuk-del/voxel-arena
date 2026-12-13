@@ -74,21 +74,56 @@
     const column = (x, z, y0, y1, id) => { for (let y = y0; y <= y1; y++) set(x, y, z, id); };
     const topY = (x, z) => { for (let y = H - 1; y >= 0; y--) if (get(x, y, z)) return y; return 0; };
 
-    const towns = [];
+    const towns = [], pois = [];
     if (scale >= 2) {
       // ---- büyük harita (BR): açık arazi + belirli bölgelerde kasaba/köy ----
       const tr = mulberry32((seed * 7 + 3) >>> 0), nT = scale * scale, order = [];
       for (let i = 0; i < nT; i++) order.push(i);
       for (let i = nT - 1; i > 0; i--) { const j = Math.floor(tr() * (i + 1)); const t = order[i]; order[i] = order[j]; order[j] = t; }
+      const cornerQ = (q) => q === 0 || q === scale - 1 || q === scale * (scale - 1) || q === nT - 1;
+      order.sort((a, b) => (cornerQ(a) ? 1 : 0) - (cornerQ(b) ? 1 : 0));
       const nTown = Math.max(3, Math.round(nT * 0.31)), townSet = new Set(order.slice(0, nTown)), ruinQ = order[nTown];
       for (let q = 0; q < nT; q++) {
         const isTown = townSet.has(q), ox = (q % scale) * BASE, oz = ((q / scale) | 0) * BASE;
         const sub = generate((seed * 5 + q * 977 + 13) >>> 0, isTown ? (theme === 4 ? 4 : 3) : 0, 1, isTown ? 'town' : q === ruinQ ? 'ruin' : 'open');
         if (isTown) towns.push({ x: ox + BASE / 2, z: oz + BASE / 2 });
+        else if (q === ruinQ) pois.push({ name: 'Antik Harabe', x: ox + BASE / 2, z: oz + BASE / 2, k: 'ruin' });
         for (let y = 0; y < H; y++) for (let z = 0; z < BASE; z++) for (let x = 0; x < BASE; x++) {
           const id = sub.grid[(y * BASE + z) * BASE + x]; if (!id) continue;
           if (id === 2 && y >= 1 && (x === 0 || x === BASE - 1 || z === 0 || z === BASE - 1)) continue;
-          g[idx(ox + x, y, oz + z)] = id;
+          if (y + 1 < H) g[idx(ox + x, y + 1, oz + z)] = id;
+          if (y === 0) g[idx(ox + x, 0, oz + z)] = 5;
+        }
+      }
+      // ---- ada: kıyı, okyanus, göl, yollar, bölge adları ----
+      const NAMES = ['Terk Edilmiş Köy', 'Liman Mahallesi', 'Eski Kale', 'Dikenli Kasaba', 'Taş Ocağı', 'Kuru Vadi', 'Sarı Çarşı', 'Rüzgar Köyü', 'Kızıl Mahalle', 'Çınar Meydanı'];
+      towns.forEach((t, i) => { t.name = NAMES[(i + seed) % NAMES.length]; pois.push({ name: t.name, x: t.x, z: t.z, k: 'town' }); });
+      const ph = [rnd() * 6.28, rnd() * 6.28, rnd() * 6.28];
+      const wet = (x, z) => { for (let y = 1; y < H; y++) g[idx(x, y, z)] = 0; g[idx(x, 0, z)] = 10; };
+      for (let x = 0; x < SIZE; x++) for (let z = 0; z < SIZE; z++) {
+        const dx = x - SIZE / 2 + 0.5, dz = z - SIZE / 2 + 0.5, d = Math.hypot(dx, dz) / (SIZE / 2), an = Math.atan2(dz, dx);
+        const R = 0.94 + 0.04 * Math.sin(3 * an + ph[0]) + 0.03 * Math.sin(5 * an + ph[1]) + 0.02 * Math.sin(9 * an + ph[2]);
+        if (d > R) wet(x, z);
+        else if (d > R - 0.045) { for (let y = 2; y < H; y++) g[idx(x, y, z)] = 0; g[idx(x, 1, z)] = 1; g[idx(x, 0, z)] = 5; }
+      }
+      { // göl: kasaba/harabe olmayan, köşe olmayan bir bölgenin ortasında
+        let lq = -1; for (let i = nTown + 1; i < nT; i++) if (!cornerQ(order[i])) { lq = order[i]; break; }
+        if (lq >= 0) {
+          const lx = (lq % scale) * BASE + BASE / 2, lz = ((lq / scale) | 0) * BASE + BASE / 2;
+          for (let x = lx - 15; x <= lx + 15; x++) for (let z = lz - 11; z <= lz + 11; z++) if (((x - lx) / 14) ** 2 + ((z - lz) / 10) ** 2 < 1) wet(x, z);
+          pois.push({ name: 'Ayna Gölü', x: lx, z: lz, k: 'lake' });
+        }
+      }
+      { // yollar: kasabaları en yakın komşu sırasıyla bağla
+        const pts = towns.slice(); if (pois.find((p) => p.k === 'ruin')) { const rp = pois.find((p) => p.k === 'ruin'); pts.push({ x: rp.x, z: rp.z }); }
+        const left = pts.slice(), path = []; let cur = left.reduce((a, b) => (Math.hypot(a.x - c, a.z - c) < Math.hypot(b.x - c, b.z - c) ? a : b));
+        left.splice(left.indexOf(cur), 1); path.push(cur);
+        while (left.length) { let bi = 0; for (let i = 1; i < left.length; i++) if (Math.hypot(left[i].x - cur.x, left[i].z - cur.z) < Math.hypot(left[bi].x - cur.x, left[bi].z - cur.z)) bi = i; cur = left.splice(bi, 1)[0]; path.push(cur); }
+        const road = (x, z) => { for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) { const xx = x + a, zz = z + b; if (xx < 0 || zz < 0 || xx >= SIZE || zz >= SIZE) continue; const ty = topY(xx, zz); if (ty <= 4 && g[idx(xx, ty, zz)] === 1) g[idx(xx, ty, zz)] = 11; } };
+        for (let i = 1; i < path.length; i++) {
+          let x = Math.round(path[i - 1].x), z = Math.round(path[i - 1].z); const x1 = Math.round(path[i].x), z1 = Math.round(path[i].z);
+          while (x !== x1) { road(x, z); x += x < x1 ? 1 : -1; }
+          while (z !== z1) { road(x, z); z += z < z1 ? 1 : -1; }
         }
       }
     } else if (theme === 0) {
@@ -312,7 +347,7 @@
     const spawns = [];
     for (let x = 3; x < SIZE - 3; x++) for (let z = 3; z < SIZE - 3; z++) {
       for (let y = 1; y < H - 4; y++) {
-        if (!get(x, y - 1, z) || get(x, y, z) || get(x, y + 1, z) || get(x, y + 2, z)) continue;
+        if (!get(x, y - 1, z) || get(x, y - 1, z) === 10 || get(x, y, z) || get(x, y + 1, z) || get(x, y + 2, z)) continue;
         if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => get(x + a, y, z + b) || get(x + a, y + 1, z + b))) continue;
         spawns.push([x + 0.5, y, z + 0.5]);
         break;
@@ -356,7 +391,7 @@
       pickups.push({ x: s[0], y: s[1], z: s[2], kind: kinds[pickups.length] });
     }
 
-    return { towns, SIZE, H, theme, name: THEMES[theme].name, get, raycast, solidBox, spawns, pickups, grid: g, topY };
+    return { towns, pois, SIZE, H, theme, name: THEMES[theme].name, get, raycast, solidBox, spawns, pickups, grid: g, topY };
   }
 
   const api = { SIZE: BASE, H, WEAPONS, SLOTS, THEMES, generate, mulberry32 };

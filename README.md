@@ -201,3 +201,6 @@ BR başında herkes uçakta (harita üstünden geçer, ~40 sn). SPACE/F ile atla
 - Silah modeli %32 küçüldü; sandık açma: sarsıntı, kıvılcım, ışık hüzmesi, yaylanan kapak.
 
 BR arazisi sadeleştirildi: düz/yumuşak zemin, çok az ağaç ve kaya.
+
+## Ada haritası (Fortnite tarzı)
+BR haritası artık ada: etrafı okyanus (boğulma hasarı), ortada göl (Ayna Gölü), kasabaları bağlayan yollar, adlı bölgeler (Terk Edilmiş Köy, Liman Mahallesi...) ve girince/uçaktan geçerken bölge adı yazısı.

@@ -25,15 +25,15 @@ addEventListener('resize', resize); addEventListener('orientationchange', () => 
 
 const THEME_VIS = [
   { sky: 0x8ecbff, fog: [0x8ecbff, 32, 100], amb: 0xffffff, ambI: 0.72, sun: 0xfff3d6, sunI: 0.75, sunPos: [30, 60, 20], clouds: true,
-    pal: { 1: 0x5db04a, 2: 0x8d9299, 3: 0xa8aab0, 4: 0xa8743a, 5: 0x8a5a36, 6: 0x2f8f3a } },
+    pal: { 1: 0x5db04a, 2: 0x8d9299, 3: 0xa8aab0, 4: 0xa8743a, 5: 0x8a5a36, 6: 0x2f8f3a, 10: 0x2f7fd0, 11: 0xa89a7c } },
   { sky: 0xf0a56c, fog: [0xf0b48a, 26, 90], amb: 0xffdcc0, ambI: 0.68, sun: 0xffc48a, sunI: 0.85, sunPos: [-45, 35, 20], clouds: true,
     pal: { 1: 0x777777, 2: 0x6b6f7a, 3: 0xb7a79a, 4: 0xb5803d, 7: 0x3a3d45, 8: 0xd8d2c8, 9: 0x9c4a3a } },
   { sky: 0x1b2335, fog: [0x1b2335, 10, 58], amb: 0xa7b8d8, ambI: 0.6, sun: 0xbcd0ff, sunI: 0.45, sunPos: [10, 60, -10], clouds: false,
     pal: { 2: 0x555a66, 3: 0x7a7f8c, 4: 0x9a7040, 5: 0x343844, 9: 0x6e4b3a } },
   { sky: 0xf5cf8a, fog: [0xf2c98a, 30, 105], amb: 0xfff0d2, ambI: 0.78, sun: 0xffe2a8, sunI: 0.9, sunPos: [40, 55, -25], clouds: false,
-    pal: { 1: 0xe3c47d, 2: 0x9c7a4a, 3: 0xcfae72, 4: 0x8a5a2b, 5: 0xd4b26e, 6: 0x3f9a45, 8: 0xb5573a, 9: 0xa9683f } },
+    pal: { 1: 0xe3c47d, 2: 0x9c7a4a, 3: 0xcfae72, 4: 0x8a5a2b, 5: 0xd4b26e, 6: 0x3f9a45, 8: 0xb5573a, 9: 0xa9683f, 10: 0x2f9fc8, 11: 0x9c7a4a } },
   { sky: 0xcfe3f2, fog: [0xdbe8f2, 22, 85], amb: 0xe6f0ff, ambI: 0.82, sun: 0xffffff, sunI: 0.7, sunPos: [25, 50, 30], clouds: true,
-    pal: { 1: 0xf4f8fb, 2: 0x7d8a96, 3: 0x9aa7b3, 4: 0x6b4a2b, 5: 0xdfe8ef, 6: 0x1f6b43, 8: 0xc94a3a, 9: 0x8a4f3a } },
+    pal: { 1: 0xf4f8fb, 2: 0x7d8a96, 3: 0x9aa7b3, 4: 0x6b4a2b, 5: 0xdfe8ef, 6: 0x1f6b43, 8: 0xc94a3a, 9: 0x8a4f3a, 10: 0x3a78b8, 11: 0xaab6c0 } },
   { sky: 0x0b1030, fog: [0x0b1030, 12, 70], amb: 0x8fa0d8, ambI: 0.55, sun: 0x9fb4ff, sunI: 0.4, sunPos: [-20, 60, 10], clouds: false,
     pal: { 1: 0x2a2d3a, 2: 0x3a3f55, 3: 0x6a7088, 4: 0xc9953a, 7: 0x1a1c24, 8: 0x4a5270, 9: 0x7a3f5a } },
 ];
@@ -605,9 +605,15 @@ function planePhysics() {
   const pp = planeAt(); me.pos.set(pp[0], pp[1], pp[2]); me.vel.set(0, 0, 0); me.kb.set(0, 0, 0); me.onGround = false;
   if ((keys.Space || keys.KeyF) && Date.now() >= PLANE.t0c) doJump(false);
 }
+let poiEl = null, poiT = 0;
+function poiShow(name) {
+  if (!poiEl) { poiEl = document.createElement('div'); poiEl.style.cssText = 'position:fixed;left:50%;top:15%;transform:translateX(-50%);z-index:20;pointer-events:none;font:900 26px/1.1 system-ui,sans-serif;letter-spacing:3px;color:#ffe27a;text-shadow:0 2px 0 #000,0 0 14px rgba(0,0,0,.7);transition:opacity .6s;opacity:0;text-transform:uppercase;text-align:center'; document.body.appendChild(poiEl); }
+  poiEl.textContent = '📍 ' + name; poiEl.style.opacity = '1'; clearTimeout(poiT); poiT = setTimeout(() => { poiEl.style.opacity = '0'; }, 2600);
+}
 function brTick() {
   const now = performance.now();
   planeTick();
+  if (M && M.pois && me.alive) for (const p of M.pois) { const d = Math.hypot(p.x - me.pos.x, p.z - me.pos.z); if (d < 26) { if (!p.seen) { p.seen = 1; poiShow(p.name); } } else if (d > 48) p.seen = 0; }
   for (let i = SDROPS.length - 1; i >= 0; i--) if (now - SDROPS[i].t > 90000) { scene.remove(SDROPS[i].m); SDROPS.splice(i, 1); }
   for (let i = MARKS.length - 1; i >= 0; i--) if (now - MARKS[i].t > 7000) { scene.remove(MARKS[i].m); MARKS.splice(i, 1); }
   if (!rvEl) { rvEl = document.createElement('div'); rvEl.style.cssText = 'position:fixed;left:50%;bottom:26%;transform:translateX(-50%);z-index:6;font:700 16px var(--hud);color:#fff;background:rgba(0,0,0,.6);padding:6px 14px;border:2px solid #4dff88;display:none;pointer-events:none;text-align:center'; document.body.appendChild(rvEl); }
