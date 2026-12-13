@@ -61,12 +61,14 @@ const clouds = new THREE.Group(); scene.add(clouds);
     g.position.set(-60 + i * 22 % 160, 26 + (i * 3 % 7), -70 + (i * 37 % 150)); clouds.add(g); } }
 
 // ---------- harita ----------
-let M = null, mapMesh = null, mini = null, themeIdx = 0;
+let M = null, mapMesh = null, mini = null, themeIdx = 0, MAPCH = [];
+function disposeMap() { if (mapMesh) { scene.remove(mapMesh); mapMesh.userData.mat.dispose(); mapMesh = null; } MAPCH = []; }
+function mapCull() { if (MAPCH.length < 2) return; const px = camera.position.x, pz = camera.position.z; for (const c of MAPCH) c.mesh.visible = Math.hypot(c.cx - px, c.cz - pz) < 150; }
 function buildMap(seed, theme, sc) {
   themeIdx = theme;
   const tv = THEME_VIS[theme];
   applyVis(tv, true);
-  if (mapMesh) { scene.remove(mapMesh); mapMesh.material.dispose(); mapMesh = null; }
+  disposeMap();
   M = VM.generate(seed, theme, sc >= 2 ? sc : 1);
   const list = [];
   for (let y = 0; y < M.H; y++) for (let z = 0; z < M.SIZE; z++) for (let x = 0; x < M.SIZE; x++) {
@@ -74,15 +76,20 @@ function buildMap(seed, theme, sc) {
     if (M.get(x + 1, y, z) && M.get(x - 1, y, z) && M.get(x, y + 1, z) && M.get(x, y - 1, z) && M.get(x, y, z + 1) && M.get(x, y, z - 1)) continue;
     list.push([x, y, z, id]);
   }
-  const mesh = new THREE.InstancedMesh(blockGeo, new THREE.MeshLambertMaterial({ map: blockTex }), list.length);
-  const m4 = new THREE.Matrix4(), col = new THREE.Color();
-  list.forEach(([x, y, z, id], i) => {
-    m4.makeTranslation(x + 0.5, y + 0.5, z + 0.5); mesh.setMatrixAt(i, m4);
-    const j = 0.92 + ((((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) >>> 0) % 17) / 100;
-    col.setHex(tv.pal[id] || 0xff00ff).multiplyScalar(j); mesh.setColorAt(i, col);
-  });
-  mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true;
-  scene.add(mesh); mapMesh = mesh;
+  const mapMat = new THREE.MeshLambertMaterial({ map: blockTex }), CS = 32, groups = new Map();
+  for (const it of list) { const k = ((it[2] / CS) | 0) * 64 + ((it[0] / CS) | 0); let a = groups.get(k); if (!a) groups.set(k, (a = [])); a.push(it); }
+  const grp = new THREE.Group(), m4 = new THREE.Matrix4(), col = new THREE.Color(); MAPCH = [];
+  for (const [k, arr] of groups) {
+    const mesh = new THREE.InstancedMesh(blockGeo, mapMat, arr.length);
+    arr.forEach(([x, y, z, id], i) => {
+      m4.makeTranslation(x + 0.5, y + 0.5, z + 0.5); mesh.setMatrixAt(i, m4);
+      const j = 0.92 + ((((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) >>> 0) % 17) / 100;
+      col.setHex(tv.pal[id] || 0xff00ff).multiplyScalar(j); mesh.setColorAt(i, col);
+    });
+    mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; mesh.frustumCulled = false;
+    grp.add(mesh); MAPCH.push({ mesh, cx: (k % 64) * CS + CS / 2, cz: Math.floor(k / 64) * CS + CS / 2 });
+  }
+  grp.userData.mat = mapMat; scene.add(grp); mapMesh = grp;
   const c = document.createElement('canvas'); c.width = c.height = M.SIZE; const g = c.getContext('2d');
   for (let x = 0; x < M.SIZE; x++) for (let z = 0; z < M.SIZE; z++) {
     const ty = M.topY(x, z), id = M.get(x, ty, z), base = new THREE.Color(tv.pal[id] || 0x888888).multiplyScalar(0.55 + Math.min(ty, 9) * 0.06);
@@ -928,8 +935,8 @@ function onSnap(m) {
       if (me.alive && !p.alive) { me.alive = false; me.vel.set(0, 0, 0); setZoom(false); const k = killerInfo; if (BRM()) showMsg(`ELENDİN &middot; #${BRP || '?'}<small>${k && !k.self ? esc(k.name) + ' seni vurdu' : 'Fırtına seni yakaladı'} &middot; tur bitince yeni maç başlar</small>`, 0); else showMsg(k && !k.self ? `${esc(k.name)} seni vurdu<small>${esc(weaponName(k.w))} &middot; ${MODE === 'zom' ? 'sonraki dalgada canlanacaksın' : '3 sn içinde yeniden doğacaksın'}</small>` : `Öldün<small>${MODE === 'zom' ? 'sonraki dalgada canlanacaksın' : '3 sn içinde yeniden doğacaksın'}</small>`, 0); }
       me.hp = p.hp; me.armor = p.ar;
     } else {
-      const a = ensureAvatar(p); a.target.set(...p.p); a.yaw = p.yaw; a.head.rotation.x = -p.pitch * 0.8; a.group.visible = p.alive && !p.pl; a.cr = !!p.cr; a.dn = !!p.dn; a.ch = !!p.ch; if (a.hp != null && p.hp < a.hp - 0.5 && p.alive) { a.hurt = 1; burst(new THREE.Vector3(p.p[0], p.p[1] + 1.2, p.p[2]), 0xe02020, 5, 2.2, 0.09, 0.5, 4); } a.hp = p.hp;
-      if (a.gunIdx !== p.w || a.gunCl !== (p.cl | 0)) { a.gun.clear(); a.gun.add(makeGun(p.w, null, p.cl)); a.gunIdx = p.w; a.gunCl = p.cl | 0; }
+      const P = players.get(p.id), a = ensureAvatar(P); a.target.set(...P.p); a.yaw = P.yaw; a.head.rotation.x = -P.pitch * 0.8; a.group.visible = P.alive && !P.pl; a.cr = !!P.cr; a.dn = !!P.dn; a.ch = !!P.ch; if (a.hp != null && P.hp < a.hp - 0.5 && P.alive) { a.hurt = 1; burst(new THREE.Vector3(P.p[0], P.p[1] + 1.2, P.p[2]), 0xe02020, 5, 2.2, 0.09, 0.5, 4); } a.hp = P.hp;
+      if (a.gunIdx !== P.w || a.gunCl !== (P.cl | 0)) { a.gun.clear(); a.gun.add(makeGun(P.w, null, P.cl)); a.gunIdx = P.w; a.gunCl = P.cl | 0; }
     }
   }
   for (const id of [...avatars.keys()]) if (!seen.has(id)) removeAvatar(id);
@@ -1210,11 +1217,12 @@ function frame(now) {
   shake = Math.max(0, shake - dt * 2.2); me.dip = Math.max(0, (me.dip || 0) - dt * 2.4); me.jumpK = Math.max(0, (me.jumpK || 0) - dt * 3.5); me.hurtT = Math.max(0, (me.hurtT || 0) - dt * 3);
   { const rin = Math.max(-1, Math.min(1, (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + tj.x)); me.rollS = (me.rollS || 0) + ((-rin * 0.022 * (me.onGround ? 1 : 0.4) - (me.rollS || 0)) * Math.min(1, dt * 8)); }
   if (me.drop && !me.ff && alive && !(me.tpD > 0.5)) { me.chK = Math.min(1, (me.chK || 0) + dt / 0.5); if (!MYCH) { MYCH = chuteMesh(); scene.add(MYCH); } MYCH.visible = true; const e = 1 - Math.pow(1 - me.chK, 3); MYCH.scale.setScalar(Math.max(0.05, e)); MYCH.position.set(me.pos.x, me.pos.y + me.eye + 1.5 + e * 0.9, me.pos.z); MYCH.rotation.set(0, me.yaw, Math.sin(now / 700) * 0.08); } else { me.chK = 0; if (MYCH) MYCH.visible = false; }
-  if (me.car) { const h = me.car.h; camera.position.set(me.pos.x + Math.sin(h) * 6.8, me.pos.y + 3.4, me.pos.z + Math.cos(h) * 6.8); camera.rotation.set(-0.26, h, 0); renderer.render(scene, camera); return; }
-  if (specId && players.get(specId)) { const sp = players.get(specId), sa = avatars.get(specId), pp = sa ? sa.group.position : null, bx = pp ? pp.x : sp.p[0], by = pp ? pp.y : sp.p[1], bz = pp ? pp.z : sp.p[2]; camera.position.set(bx + Math.sin(sp.yaw) * 3.2, by + 2.1, bz + Math.cos(sp.yaw) * 3.2); camera.rotation.set(-0.18, sp.yaw, 0); renderer.render(scene, camera); return; }
+  if (me.car) { const h = me.car.h; camera.position.set(me.pos.x + Math.sin(h) * 6.8, me.pos.y + 3.4, me.pos.z + Math.cos(h) * 6.8); camera.rotation.set(-0.26, h, 0); mapCull(); renderer.render(scene, camera); return; }
+  if (specId && players.get(specId)) { const sp = players.get(specId), sa = avatars.get(specId), pp = sa ? sa.group.position : null, bx = pp ? pp.x : sp.p[0], by = pp ? pp.y : sp.p[1], bz = pp ? pp.z : sp.p[2]; camera.position.set(bx + Math.sin(sp.yaw) * 3.2, by + 2.1, bz + Math.cos(sp.yaw) * 3.2); camera.rotation.set(-0.18, sp.yaw, 0); mapCull(); renderer.render(scene, camera); return; }
   camera.position.set(me.pos.x + (Math.random() - 0.5) * shake * 0.25, me.pos.y + (alive ? me.eye : 0.35) - me.dip + bobY + (Math.random() - 0.5) * shake * 0.25, me.pos.z + (Math.random() - 0.5) * shake * 0.25);
   camera.rotation.set(me.pitch + me.recoil * 0.012 + me.jumpK * 0.025 - (me.dip || 0) * 0.12 + me.hurtT * 0.05, me.yaw, alive ? me.rollS + (me.hurtT || 0) * (me.hurtS || 1) * 0.07 + (me.drop ? Math.sin(now / 900) * 0.05 : 0) : 0.7);
   animateViewmodel(dt, now, hv, alive);
+  mapCull();
   { const want = alive && (me.plane || me.ff || (me.drop && !me.onGround)) ? (me.plane ? 30 : 5.2) : 0;
     me.tpD = (me.tpD || 0) + (want - (me.tpD || 0)) * Math.min(1, dt * 3.2);
     const on = me.tpD > 0.5;
@@ -1321,7 +1329,7 @@ function leave() {
   clearAvatars(); clearTags(); clearProjs(); clearEffects();
   for (const c of chickenMeshes.values()) scene.remove(c); chickenMeshes.clear();
   for (const p of pickupMeshes) scene.remove(p.g); pickupMeshes.length = 0;
-  if (mapMesh) { scene.remove(mapMesh); mapMesh.material.dispose(); mapMesh = null; }
+  disposeMap();
   M = null; mini = null; players.clear(); lastShot.clear();
   me.zoom = false; me.adsT = 0; me.reloadEnd = 0; me.fireT = 1; me.spinV = 0;
   $('scope').style.display = 'none'; $('cross').style.display = 'block'; showMsg('', 0); $('board').style.display = 'none';

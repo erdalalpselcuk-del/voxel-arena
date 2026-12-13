@@ -13,9 +13,9 @@
     comp: { key: 'comp', name: 'Rekabetçi 5v5', win: 40, label: 'Takım', team: true, tk: true, max: 10, ranked: true },
     big: { key: 'big', name: 'Büyük Savaş (32)', win: 40, label: 'Öldürme', max: 32 },
     zom: { key: 'zom', name: 'Zombi Dalgası', win: 6, label: 'Dalga', team: true, coop: true },
-    br: { key: 'br', name: 'Battle Royale', win: 1, label: 'Hayatta', max: 60, br: true, sq: 1 },
-    brd: { key: 'brd', name: 'BR Duo', win: 1, label: 'Hayatta', max: 60, br: true, sq: 2 },
-    brs: { key: 'brs', name: 'BR Squad', win: 1, label: 'Hayatta', max: 60, br: true, sq: 4 },
+    br: { key: 'br', name: 'Battle Royale', win: 1, label: 'Hayatta', max: 100, br: true, sq: 1 },
+    brd: { key: 'brd', name: 'BR Duo', win: 1, label: 'Hayatta', max: 100, br: true, sq: 2 },
+    brs: { key: 'brs', name: 'BR Squad', win: 1, label: 'Hayatta', max: 100, br: true, sq: 4 },
   };
   const MODE_ORDER = ['kc', 'ffa', 'rocket', 'tdm', 'ctf', 'zom'];
   const MODE_LIST = MODE_ORDER.concat(['comp', 'big', 'br', 'brd', 'brs']); // seçilebilir modlar (comp/big dönen odalarda çıkmaz)
@@ -60,7 +60,7 @@
   const G = Game.prototype;
   G.mode = function () { return MODES[this.modeKey]; };
   const nowOk = (p, key, ms) => { const t = Date.now(); p._rl = p._rl || {}; if (t - (p._rl[key] || 0) < ms) return false; p._rl[key] = t; return true; };
-  G.cap = function () { return Math.min(this.mode().br ? 60 : 32, MODES[this.modeKey].max || MAX_PLAYERS); };
+  G.cap = function () { return Math.min(this.mode().br ? 100 : 32, MODES[this.modeKey].max || MAX_PLAYERS); };
   G.isTeam = function () { return !!MODES[this.modeKey].team; };
   G.pickTeam = function (want) {
     const n = [0, 0]; for (const q of this.players.values()) n[q.team | 0]++;
@@ -71,7 +71,7 @@
   G.newMap = function () {
     this.seed = (Math.floor(Math.random() * 0xffffff) | 1);
     if (this.mode().br && [0, 3, 4].indexOf(this.themeIdx) < 0) this.themeIdx = [0, 3, 4][(this.brTi = (this.brTi || 0) + 1) % 3];
-    this.map = VM.generate(this.seed, this.themeIdx, this.mode().br ? 4 : 1);
+    this.map = VM.generate(this.seed, this.themeIdx, this.mode().br ? 6 : 1);
     this.tags.clear(); this.loot.clear(); this.projs.length = 0;
     this.pk = this.map.pickups.map((p) => ({ on: true, at: 0, kind: p.kind }));
     if (this.modeKey === 'rocket') this.pk.forEach((p, i) => { if (p.kind[0] === 'w' || p.kind === 'gren') p.on = false, p.disabled = true; });
@@ -96,6 +96,7 @@
   // güvenli doğuş: düşmanlardan en uzak noktalar arasından seç, aynı noktaya art arda doğma
   G.safeSpawn = function (p, list) {
     const foes = [...this.players.values()].filter((q) => q !== p && q.alive && !(this.isTeam() && (q.team | 0) === (p.team | 0)) && !this.sameSq(q, p));
+    if (list.length > 300) { const sub = []; for (let i = 0; i < 160; i++) sub.push(list[Math.floor(Math.random() * list.length)]); list = sub; }
     const score = (s) => { let m = 1e9; for (const q of foes) { const d = Math.hypot(q.pos[0] - s[0], q.pos[2] - s[2]); if (d < m) m = d; } return m; };
     const ranked = list.map((s) => [(p.lastSp && Math.hypot(p.lastSp[0] - s[0], p.lastSp[2] - s[2]) < 3 ? -50 : 0) + Math.min(score(s), 60) + Math.random() * 6, s]).sort((a, b) => b[0] - a[0]);
     const pick = ranked[Math.floor(Math.random() * Math.min(3, ranked.length))][1].slice();
@@ -239,7 +240,7 @@
     const c = (v.owned || []).filter((w) => MELEE.indexOf(w) < 0 && w !== 1);
     if (!c.length) return;
     const w = c.indexOf(v.w) >= 0 ? v.w : c[c.length - 1];
-    if (this.loot.size >= (this.mode().br ? 700 : LOOT_MAX)) { const old = this.loot.keys().next().value; this.loot.delete(old); this.broadcast({ t: 'lootGone', id: old, kind: 'expire' }); }
+    if (this.loot.size >= (this.mode().br ? 1200 : LOOT_MAX)) { const old = this.loot.keys().next().value; this.loot.delete(old); this.broadcast({ t: 'lootGone', id: old, kind: 'expire' }); }
     const l = { id: this.nextLoot++, w, p: [v.pos[0], v.pos[1], v.pos[2]], born: Date.now(), from: v.id, cl: v.cl | 0, n: v.name, h: v.human ? 1 : 0 };
     this.loot.set(l.id, l); this.broadcast({ t: 'loot', id: l.id, w: l.w, p: l.p, from: v.id, cl: l.cl, n: l.n, h: l.h });
   };
@@ -332,13 +333,14 @@
     this.cars = [];
     if (!this.mode().br) { this.storm = null; return; }
     const now = Date.now(), S = this.map.SIZE, K = S / 48, start = [S / 2, S / 2, 36 * K];
-    this.storm = { born: now, ph: 0, st: 'wait', t0: now, t1: now + BR_PH[0].wait * 1000 + (S > 48 ? 30000 : 0), from: start, nxt: this.brNext(start, BR_PH[0].r * K), lastDmg: now, lastPub: 0 };
+    this.storm = { born: now, ph: 0, st: 'wait', t0: now, t1: now + BR_PH[0].wait * 1000 + (S > 48 ? S * 160 : 0), from: start, nxt: this.brNext(start, BR_PH[0].r * K), lastDmg: now, lastPub: 0 };
     this.loot.clear();
     const A = K <= 2 ? K * K : K * K * 0.5, big = K > 2, T = this.map.towns || [];
     this.townSp = big && T.length ? this.map.spawns.filter((s) => T.some((t) => Math.hypot(s[0] - t.x, s[2] - t.z) < 28)) : null;
-    this.brLootFill(big ? 150 : 44 * A | 0, big ? 90 : 36 * A | 0);
-    for (let i = 0; i < (big ? 44 : 16 * A); i++) this.brLootAt(this.brPick(0.88), -1, 'chest');
-    this.cars = []; for (let i = 0; i < (big ? 18 : 5 * A - 4); i++) { const sp = this.spawn(); this.cars.push({ id: i + 1, p: [sp[0], sp[1], sp[2]], yaw: Math.random() * 6.28, drv: 0 }); }
+    const F = Math.pow(K / 4, 1.5);
+    this.brLootFill(big ? Math.round(150 * F) : 44 * A | 0, big ? Math.round(90 * F) : 36 * A | 0);
+    for (let i = 0; i < (big ? Math.round(44 * F) : 16 * A); i++) this.brLootAt(this.brPick(0.88), -1, 'chest');
+    this.cars = []; for (let i = 0; i < (big ? Math.round(18 * F) : 5 * A - 4); i++) { const sp = this.spawn(); this.cars.push({ id: i + 1, p: [sp[0], sp[1], sp[2]], yaw: Math.random() * 6.28, drv: 0 }); }
   };
   G.brWeapon = function () {
     const r = Math.random(), tier = r < 0.58 ? 0 : r < 0.85 ? 1 : r < 0.97 ? 2 : 3, all = PRIMARY_OK.concat(HEAVY, PISTOLS.slice(1)), c = all.filter((w) => (RARITY[w] | 0) === tier);
@@ -380,7 +382,7 @@
   G.brPlane = function () {
     if (!this.plane) {
       const S = this.map.SIZE, a = Math.random() * Math.PI * 2, c = S / 2, L = S * 0.55, dx = Math.cos(a), dz = Math.sin(a);
-      this.plane = { x0: c - dx * L, z0: c - dz * L, x1: c + dx * L, z1: c + dz * L, t0: Date.now() + 5000, dur: S > 48 ? 40000 : 12000, alt: S > 48 ? 80 : 30 };
+      this.plane = { x0: c - dx * L, z0: c - dz * L, x1: c + dx * L, z1: c + dz * L, t0: Date.now() + 5000, dur: S > 48 ? 18000 + S * 130 : 12000, alt: S > 48 ? 80 : 30 };
     }
     return this.plane;
   };
@@ -979,6 +981,19 @@
     this.zomStep(now); this.brStep(now);
     this.stepProjectiles(dt);
     this.stepChickens(dt);
+    if (this.players.size > 40 && this.mode().br) {
+      this.snapN = (this.snapN || 0) + 1; if (this.snapN & 1) return;
+      const hs = [...this.players.values()], base = { t: 'snap', fl: this.flagsPub(), zw: this.zwPub(),
+        pr: this.projs.map((p) => [p.id, p.k === 'rocket' ? 0 : p.k === 'gl' ? 2 : 1, +p.pos[0].toFixed(2), +p.pos[1].toFixed(2), +p.pos[2].toFixed(2)]),
+        cr: this.cars && this.cars.length ? this.cars.map((c) => [c.id, +c.p[0].toFixed(2), +c.p[1].toFixed(2), +c.p[2].toFixed(2), +c.yaw.toFixed(2), c.drv]) : undefined, ck: [] };
+      const full = hs.map((p) => this.pub(p)), slim = hs.map((p) => ({ id: p.id, p: [+p.pos[0].toFixed(1), +p.pos[1].toFixed(1), +p.pos[2].toFixed(1)], yaw: +p.yaw.toFixed(2), alive: p.alive, dn: p.down ? 1 : 0, car: p.car | 0, ch: p.chute ? 1 : 0, ff: p.ff ? 1 : 0, pl: p.plane ? 1 : 0, hp: Math.round(p.hp) }));
+      for (const h of hs) {
+        if (!h.human) continue;
+        const ps = hs.map((p, i) => (!h.alive || p === h || (h.sq && p.sq === h.sq) || (!p.plane && Math.hypot(p.pos[0] - h.pos[0], p.pos[2] - h.pos[2]) < 60) ? full[i] : slim[i]));
+        this.send(h.id, Object.assign({ ps }, base));
+      }
+      return;
+    }
     if (this.players.size) this.broadcast({
       t: 'snap', fl: this.flagsPub(), zw: this.zwPub(),
       ps: [...this.players.values()].map((p) => this.pub(p)),
