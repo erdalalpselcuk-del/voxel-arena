@@ -93,10 +93,10 @@
       const ruinSpot = spots.length > 3 ? spots.pop() : null;
       spots.forEach((s, i) => { s.name = NAMES[(i + seed) % NAMES.length]; });
       const lakes = [];
-      for (let k = 0; k < 300 && lakes.length < 2; k++) {
+      for (let k = 0; k < 2000 && lakes.length < 3; k++) {
         const x = rint(40, SIZE - 40), z = rint(40, SIZE - 40);
-        if (Math.hypot(x - half, z - half) > half * 0.55) continue;
-        if (spots.concat(ruinSpot ? [ruinSpot] : []).some((s) => Math.hypot(s.x - x, s.z - z) < 52) || lakes.some((l) => Math.hypot(l.x - x, l.z - z) < 70)) continue;
+        if (Math.hypot(x - half, z - half) > half * 0.7) continue;
+        if (spots.concat(ruinSpot ? [ruinSpot] : []).some((s) => Math.hypot(s.x - x, s.z - z) < 38) || lakes.some((l) => Math.hypot(l.x - x, l.z - z) < 70)) continue;
         lakes.push({ x, z, rx: rint(13, 19), rz: rint(9, 13) });
       }
       // yükseklik haritası: 0 = deniz
@@ -120,7 +120,7 @@
       // göller
       for (const l of lakes) {
         for (let x = l.x - l.rx - 1; x <= l.x + l.rx + 1; x++) for (let z = l.z - l.rz - 1; z <= l.z + l.rz + 1; z++) if (((x - l.x) / l.rx) ** 2 + ((z - l.z) / l.rz) ** 2 < 1 + (rnd() - 0.5) * 0.25) wet(x, z);
-        pois.push({ name: l === lakes[0] ? 'Ayna Gölü' : 'Sakin Göl', x: l.x, z: l.z, k: 'lake' });
+        pois.push({ name: ['Ayna Gölü', 'Sakin Göl', 'Yeşil Göl'][lakes.indexOf(l)], x: l.x, z: l.z, k: 'lake' });
       }
       // yapılar (sub-map nesneleri araziye oturtulur)
       const stamp = (sub, ox, oz) => {

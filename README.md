@@ -207,3 +207,5 @@ BR haritası artık ada: etrafı okyanus (boğulma hasarı), ortada göl (Ayna G
 
 ## Dev ada (288x288, 100 kişi)
 BR haritası artık tek parça, yumuşak dalgalı 288x288 ada; 8-12 kasaba, göl, yollar. 100 oyuncuya kadar (sen + 99 bot); büyük odalarda ağ trafiği için uzaktaki oyuncular sade formatta gönderilir, harita parçalara bölünüp yalnızca yakın kısım çizilir.
+
+BR adasında 3 göl (Ayna Gölü, Sakin Göl, Yeşil Göl).
